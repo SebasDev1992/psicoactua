@@ -283,6 +283,55 @@ class CitaService
     }
 
     /**
+     * Obtiene las citas del paciente.
+     */
+    public function obtenerCitasPaciente(int $idUsuario): array
+    {
+        $patientModel = new Patient();
+        $patient = $patientModel->findByUserId($idUsuario);
+
+        if ($patient === null) {
+            throw new RuntimeException(
+                'No se encontró el perfil del paciente.'
+            );
+        }
+
+        $citaModel = new Cita();
+
+        return $citaModel->getByPatientId(
+            (int) $patient['id_pac']
+        );
+    }
+
+    /**
+     * Permite al paciente cancelar su propia cita.
+     */
+    public function cancelarCitaPaciente(int $idCita, int $idUsuario): void
+    {
+        $patientModel = new Patient();
+        $patient = $patientModel->findByUserId($idUsuario);
+
+        if ($patient === null) {
+            throw new RuntimeException(
+                'No se encontró el perfil del paciente.'
+            );
+        }
+
+        $citaModel = new Cita();
+
+        $cancelada = $citaModel->cancelByPatient(
+            $idCita,
+            (int) $patient['id_pac']
+        );
+
+        if (!$cancelada) {
+            throw new RuntimeException(
+                'La cita no existe, no te pertenece o ya no puede ser cancelada.'
+            );
+        }
+    }
+
+    /**
      * Actualiza el estado de una cita del psicólogo.
      */
     public function actualizarEstadoCita(
@@ -426,7 +475,7 @@ class CitaService
     {
         return $dayOfWeek === 6
             ? [
-                'inicio' => '07:00:00',
+                '<span>inicio' => '07:00:00',
                 'fin' => '14:00:00',
             ]
             : [

@@ -166,3 +166,15 @@ $router->post(
     '/paciente/agendar/solicitar',
     [CitaController::class, 'solicitarCita']
 );
+
+// Muestra las citas programadas del paciente.
+$router->get(
+    '/paciente/citas',
+    [CitaController::class, 'misCitas']
+);
+
+// Permite al paciente cancelar una cita programada o pendiente.
+$router->post(
+    '/paciente/citas/cancelar',
+    [CitaController::class, 'cancelar']
+);

@@ -193,6 +193,61 @@ class CitaController
     }
 
     /**
+     * Muestra las citas programadas del paciente.
+     */
+    public function misCitas(): void
+    {
+        AuthMiddleware::handle();
+        RoleMiddleware::handle([3]);
+
+        try {
+            $service = new CitaService();
+            $citas = $service->obtenerCitasPaciente((int) $_SESSION['user']['id']);
+        } catch (Exception $exception) {
+            $citas = [];
+        }
+
+        require_once __DIR__ . '/../views/patient/citas.php';
+    }
+
+    /**
+     * Permite al paciente cancelar una cita programada o pendiente.
+     */
+    public function cancelar(): void
+    {
+        AuthMiddleware::handle();
+        RoleMiddleware::handle([3]);
+
+        $idCita = filter_var(
+            $_POST['id_cita'] ?? null,
+            FILTER_VALIDATE_INT
+        );
+
+        $urlCitas = '/paciente/citas';
+
+        if ($idCita === false || $idCita === null || $idCita < 1) {
+            $_SESSION['cita_errors'] = ['La cita seleccionada no es válida.'];
+            header('Location: ' . $urlCitas);
+            exit;
+        }
+
+        try {
+            $service = new CitaService();
+            $service->cancelarCitaPaciente(
+                (int) $idCita,
+                (int) $_SESSION['user']['id']
+            );
+
+            $_SESSION['cita_success'] = 'La cita ha sido cancelada correctamente.';
+        } catch (Exception $exception) {
+            $_SESSION['cita_errors'] = [$exception->getMessage()];
+        }
+
+        header('Location: ' . $urlCitas);
+        exit;
+    }
+
+    /**
      * Redirige al calendario mostrando un mensaje de error.
      */
     private function redirectWithError(
