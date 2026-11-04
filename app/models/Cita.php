@@ -44,9 +44,6 @@ class Cita extends Model
 
     /**
      * Comprueba si una hora concreta ya está ocupada.
-     *
-     * Se utiliza nuevamente en el servidor justo antes de crear
-     * la cita para evitar reservas duplicadas.
      */
     public function isTimeOccupied(
         int $psychologistId,
@@ -254,5 +251,56 @@ class Cita extends Model
         ]);
 
         return $stmt->rowCount() === 1;
+    }
+    /**
+     * Obtiene las citas del paciente con los datos del psicólogo.
+     */
+    public function getByPatientId(int $idPaciente): array
+    {
+        $sql = "
+            SELECT
+                c.id_cita,
+                c.fecha,
+                c.hora,
+                c.estado,
+                u.nom,
+                u.ape
+            FROM citas AS c
+            INNER JOIN psicologos AS psi
+                ON psi.id_psi = c.id_psi
+            INNER JOIN users AS u
+                ON u.id_user = psi.id_user
+            WHERE c.id_pac = :id_pac
+            ORDER BY c.fecha ASC, c.hora ASC
+        ";
+
+        $stmt = $this->database->prepare($sql);
+        $stmt->execute([
+            ':id_pac' => $idPaciente
+        ]);
+
+        return $stmt->fetchAll();
+    }
+
+    /**
+     * Permite al paciente cancelar su propia cita si está pendiente o confirmada.
+     */
+    public function cancelByPatient(int $idCita, int $idPaciente): bool 
+    {
+        $sql = "
+            UPDATE citas 
+            SET estado = 'cancelada' 
+            WHERE id_cita = :id_cita 
+              AND id_pac = :id_pac 
+              AND estado IN ('pendiente', 'confirmada')
+        ";
+        
+        $stmt = $this->database->prepare($sql);
+        $stmt->execute([
+            ':id_cita' => $idCita,
+            ':id_pac' => $idPaciente
+        ]);
+
+        return $stmt->rowCount() > 0;
     }
 }

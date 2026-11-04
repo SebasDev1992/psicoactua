@@ -10,14 +10,11 @@ unset($_SESSION['success']);
 
 <head>
     <meta charset="UTF-8">
-
     <meta
         name="viewport"
         content="width=device-width, initial-scale=1.0"
     >
-
     <title>Panel del paciente | PsicoActúa</title>
-
     <link
         rel="stylesheet"
         href="/assets/css/app.css"
@@ -29,7 +26,7 @@ unset($_SESSION['success']);
     <header class="bg-slate-900 text-white">
         <div
             class="mx-auto flex max-w-7xl items-center
-                   justify-between px-6 py-5"
+                    justify-between px-6 py-5"
         >
             <div>
                 <p class="text-sm uppercase tracking-[0.3em] text-cyan-300">
@@ -46,8 +43,8 @@ unset($_SESSION['success']);
                 <button
                     type="submit"
                     class="rounded-lg border border-slate-600
-                           px-4 py-2 text-sm font-semibold
-                           transition hover:bg-slate-800"
+                            px-4 py-2 text-sm font-semibold
+                            transition hover:bg-slate-800"
                 >
                     Cerrar sesión
                 </button>
@@ -71,6 +68,7 @@ unset($_SESSION['success']);
                 ) ?>
             </h2>
         </section>
+
         <?php if ($success !== null): ?>
             <div class="mb-8 rounded-lg border border-green-200 bg-green-50 px-4 py-3 text-sm font-medium text-green-800">
                 <?= htmlspecialchars($success, ENT_QUOTES, 'UTF-8') ?>
@@ -79,58 +77,57 @@ unset($_SESSION['success']);
 
         <section class="grid gap-6 md:grid-cols-2 lg:grid-cols-4">
 
+            <!-- Agendar cita -->
             <a
                 href="/paciente/agendar"
                 class="rounded-2xl bg-white p-6 shadow-sm
-                       transition hover:-translate-y-1 hover:shadow-md"
+                        transition hover:-translate-y-1 hover:shadow-md"
             >
                 <h3 class="text-lg font-semibold text-slate-900">
                     Agendar cita
                 </h3>
-
                 <p class="mt-2 text-sm text-slate-600">
                     Consulta fechas y horarios disponibles.
                 </p>
             </a>
 
+            <!-- Citas programadas (CORREGIDO) -->
             <a
-                href="#"
+                href="/paciente/citas"
                 class="rounded-2xl bg-white p-6 shadow-sm
-                       transition hover:-translate-y-1 hover:shadow-md"
+                        transition hover:-translate-y-1 hover:shadow-md"
             >
                 <h3 class="text-lg font-semibold text-slate-900">
                     Citas programadas
                 </h3>
-
                 <p class="mt-2 text-sm text-slate-600">
                     Revisa tus próximas citas.
                 </p>
             </a>
 
+            <!-- Historial de citas -->
             <a
                 href="#"
                 class="rounded-2xl bg-white p-6 shadow-sm
-                       transition hover:-translate-y-1 hover:shadow-md"
+                        transition hover:-translate-y-1 hover:shadow-md"
             >
                 <h3 class="text-lg font-semibold text-slate-900">
                     Historial de citas
                 </h3>
-
                 <p class="mt-2 text-sm text-slate-600">
                     Consulta las sesiones anteriores.
                 </p>
             </a>
 
-            <!-- Esta tarjeta conecta el dashboard con la consulta de perfil del paciente. -->
+            <!-- Mi perfil -->
             <a
                 href="/paciente/perfil"
                 class="rounded-2xl bg-white p-6 shadow-sm
-                       transition hover:-translate-y-1 hover:shadow-md"
+                        transition hover:-translate-y-1 hover:shadow-md"
             >
                 <h3 class="text-lg font-semibold text-slate-900">
                     Mi perfil
                 </h3>
-
                 <p class="mt-2 text-sm text-slate-600">
                     Actualiza tu información personal.
                 </p>
