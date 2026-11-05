@@ -12,7 +12,7 @@ class CitaService
     private const ZONA_HORARIA = 'America/Bogota';
 
     /**
-     * Obtiene los horarios disponibles para una fecha.
+     * Obtiene los horarios disponibles para una fecha determinada.
      */
     public function obtenerHorariosDisponibles(
         int $psychologistId,
@@ -21,9 +21,9 @@ class CitaService
         $timezone = new DateTimeZone(self::ZONA_HORARIA);
 
         $selectedDate = $this->validarFecha($date, $timezone);
-
         $dayOfWeek = (int) $selectedDate->format('N');
 
+        // No se atiende los domingos.
         if ($dayOfWeek === 7) {
             return [];
         }
@@ -54,6 +54,7 @@ class CitaService
             $date
         );
 
+        // Convierte las horas ocupadas en un mapa para consultas rápidas.
         $occupied = array_fill_keys(
             array_map(
                 fn($time) => substr((string) $time, 0, 8),
@@ -63,13 +64,13 @@ class CitaService
         );
 
         $workingHours = $this->obtenerJornadaLaboral($dayOfWeek);
-
         $availableTimes = [];
 
         $now = new DateTimeImmutable('now', $timezone);
         $today = new DateTimeImmutable('today', $timezone);
 
         foreach ($availability as $schedule) {
+            // Limita la disponibilidad configurada a la jornada permitida.
             $startTime = max(
                 substr((string) $schedule['hora_inicio'], 0, 8),
                 $workingHours['inicio']
@@ -105,6 +106,7 @@ class CitaService
                     '+' . self::DURACION_CITA . ' minutes'
                 );
 
+                // No genera una cita que termine después de la disponibilidad.
                 if ($slotEnd > $end) {
                     break;
                 }
@@ -116,6 +118,7 @@ class CitaService
                     (int) $start->format('i')
                 );
 
+                // En el día actual no permite seleccionar horarios ya pasados.
                 if (
                     $selectedDate == $today &&
                     $slotDateTime <= $now
@@ -142,7 +145,7 @@ class CitaService
     }
 
     /**
-     * Registra una solicitud de cita.
+     * Registra una solicitud de cita realizada por un paciente.
      */
     public function solicitarCita(
         int $userId,
@@ -173,7 +176,6 @@ class CitaService
         }
 
         $patientModel = new Patient();
-
         $patient = $patientModel->findByUserId($userId);
 
         if ($patient === null) {
@@ -215,6 +217,7 @@ class CitaService
             }
         }
 
+        // Revalida la disponibilidad justo antes de crear la cita.
         $horariosDisponibles = $this->obtenerHorariosDisponibles(
             $psychologistId,
             $date
@@ -228,6 +231,7 @@ class CitaService
 
         $citaModel = new Cita();
 
+        // Segunda comprobación para evitar reservas simultáneas.
         if (
             $citaModel->isTimeOccupied(
                 $psychologistId,
@@ -240,6 +244,7 @@ class CitaService
             );
         }
 
+        // Evita que un paciente tenga dos citas en el mismo horario.
         if (
             $citaModel->patientHasAppointment(
                 (int) $patient['id_pac'],
@@ -261,7 +266,7 @@ class CitaService
     }
 
     /**
-     * Obtiene la agenda del psicólogo.
+     * Obtiene la agenda del psicólogo autenticado.
      */
     public function obtenerAgendaPsicologo(int $idUsuario): array
     {
@@ -283,11 +288,12 @@ class CitaService
     }
 
     /**
-     * Obtiene las citas del paciente.
+     * Obtiene las citas del paciente autenticado.
      */
     public function obtenerCitasPaciente(int $idUsuario): array
     {
         $patientModel = new Patient();
+
         $patient = $patientModel->findByUserId($idUsuario);
 
         if ($patient === null) {
@@ -304,35 +310,7 @@ class CitaService
     }
 
     /**
-     * Permite al paciente cancelar su propia cita.
-     */
-    public function cancelarCitaPaciente(int $idCita, int $idUsuario): void
-    {
-        $patientModel = new Patient();
-        $patient = $patientModel->findByUserId($idUsuario);
-
-        if ($patient === null) {
-            throw new RuntimeException(
-                'No se encontró el perfil del paciente.'
-            );
-        }
-
-        $citaModel = new Cita();
-
-        $cancelada = $citaModel->cancelByPatient(
-            $idCita,
-            (int) $patient['id_pac']
-        );
-
-        if (!$cancelada) {
-            throw new RuntimeException(
-                'La cita no existe, no te pertenece o ya no puede ser cancelada.'
-            );
-        }
-    }
-
-    /**
-     * Actualiza el estado de una cita del psicólogo.
+     * Actualiza el estado de una cita gestionada por el psicólogo.
      */
     public function actualizarEstadoCita(
         int $idUsuario,
@@ -371,7 +349,7 @@ class CitaService
     }
 
     /**
-     * Valida una fecha dentro del periodo permitido.
+     * Valida una fecha dentro del periodo permitido para agendar.
      */
     private function validarFecha(
         string $date,
@@ -426,7 +404,7 @@ class CitaService
     }
 
     /**
-     * Valida la hora recibida.
+     * Valida que la hora tenga un formato válido.
      */
     private function validarHora(
         string $time,
@@ -469,13 +447,13 @@ class CitaService
     }
 
     /**
-     * Devuelve la jornada laboral permitida.
+     * Devuelve la jornada laboral permitida según el día.
      */
     private function obtenerJornadaLaboral(int $dayOfWeek): array
     {
         return $dayOfWeek === 6
             ? [
-                '<span>inicio' => '07:00:00',
+                'inicio' => '07:00:00',
                 'fin' => '14:00:00',
             ]
             : [

@@ -6,10 +6,10 @@ require_once __DIR__ . '/../../core/model.php';
  * Modelo encargado de gestionar las citas.
  *
  * Centraliza las consultas relacionadas con:
- * - Citas ocupadas de un psicólogo.
- * - Validación de disponibilidad.
- * - Validación de citas simultáneas del paciente.
- * - Creación de nuevas citas.
+ * - Horarios ocupados.
+ * - Disponibilidad de citas.
+ * - Validación de citas duplicadas.
+ * - Creación y gestión de citas.
  */
 class Cita extends Model
 {
@@ -155,7 +155,7 @@ class Cita extends Model
 
         $stmt = $this->database->prepare($sql);
         $stmt->execute([
-            ':id_psi' => $idPsicologo
+            ':id_psi' => $idPsicologo,
         ]);
 
         return $stmt->fetchAll();
@@ -163,6 +163,9 @@ class Cita extends Model
 
     /**
      * Actualiza el estado de una cita pendiente.
+     *
+     * Solo permite modificar citas pertenecientes al psicólogo
+     * autenticado y que todavía estén pendientes.
      */
     public function updateStatus(
         int $idCita,
@@ -173,15 +176,15 @@ class Cita extends Model
             UPDATE citas
             SET estado = :estado
             WHERE id_cita = :id_cita
-            AND id_psi = :id_psi
-            AND estado = 'pendiente'
+              AND id_psi = :id_psi
+              AND estado = 'pendiente'
         ";
 
         $stmt = $this->database->prepare($sql);
         $stmt->execute([
             ':estado' => $estado,
             ':id_cita' => $idCita,
-            ':id_psi' => $idPsicologo
+            ':id_psi' => $idPsicologo,
         ]);
 
         return $stmt->rowCount() > 0;
@@ -211,31 +214,9 @@ class Cita extends Model
 
         $stmt = $this->database->prepare($sql);
         $stmt->execute([
-            ':id_pac' => $idPaciente
+            ':id_pac' => $idPaciente,
         ]);
 
         return $stmt->fetchAll();
-    }
-
-    /**
-     * Permite al paciente cancelar su propia cita si está pendiente o confirmada.
-     */
-    public function cancelByPatient(int $idCita, int $idPaciente): bool 
-    {
-        $sql = "
-            UPDATE citas 
-            SET estado = 'cancelada' 
-            WHERE id_cita = :id_cita 
-              AND id_pac = :id_pac 
-              AND estado IN ('pendiente', 'confirmada')
-        ";
-        
-        $stmt = $this->database->prepare($sql);
-        $stmt->execute([
-            ':id_cita' => $idCita,
-            ':id_pac' => $idPaciente
-        ]);
-
-        return $stmt->rowCount() > 0;
     }
 }

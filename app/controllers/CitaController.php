@@ -8,7 +8,7 @@ require_once __DIR__ . '/../middleware/RoleMiddleware.php';
 class CitaController
 {
     /**
-     * Muestra los psicólogos disponibles para agendar.
+     * Muestra los psicólogos disponibles para agendar una cita.
      */
     public function seleccionarPsicologo(): void
     {
@@ -40,7 +40,6 @@ class CitaController
         }
 
         $psychologistModel = new Psychologist();
-
         $psicologo = $psychologistModel->findActiveById($idPsicologo);
 
         if ($psicologo === null) {
@@ -48,6 +47,7 @@ class CitaController
             exit('No se encontró el psicólogo seleccionado.');
         }
 
+        // Genera el token CSRF necesario para las solicitudes POST posteriores.
         if (empty($_SESSION['csrf_token'])) {
             $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
         }
@@ -56,7 +56,7 @@ class CitaController
     }
 
     /**
-     * Devuelve los horarios disponibles para una fecha.
+     * Devuelve los horarios disponibles para una fecha determinada.
      */
     public function horariosDisponibles(): void
     {
@@ -123,7 +123,7 @@ class CitaController
     }
 
     /**
-     * Registra la solicitud de cita del paciente.
+     * Registra la solicitud de cita realizada por el paciente.
      */
     public function solicitarCita(): void
     {
@@ -138,15 +138,22 @@ class CitaController
         $fecha = trim($_POST['fecha'] ?? '');
         $hora = trim($_POST['hora'] ?? '');
 
-        $urlCalendario = '/paciente/agendar/calendario?id_psi=' . (int) $idPsicologo;
+        $urlCalendario = '/paciente/agendar/calendario?id_psi='
+            . (int) $idPsicologo;
 
-        if ($idPsicologo === false || $idPsicologo === null || $idPsicologo < 1) {
+        // Verifica que el psicólogo recibido sea válido.
+        if (
+            $idPsicologo === false ||
+            $idPsicologo === null ||
+            $idPsicologo < 1
+        ) {
             $this->redirectWithError(
                 '/paciente/agendar',
                 'El psicólogo seleccionado no es válido.'
             );
         }
 
+        // Protege la solicitud POST contra ataques CSRF.
         $token = $_POST['_token'] ?? '';
 
         if (
@@ -181,6 +188,7 @@ class CitaController
                 $exception->getMessage()
             );
         } catch (PDOException $exception) {
+            // Registra el error técnico sin exponer información de la base de datos.
             error_log(
                 'No se pudo crear la cita: ' . $exception->getMessage()
             );
@@ -193,7 +201,7 @@ class CitaController
     }
 
     /**
-     * Muestra las citas programadas del paciente.
+     * Muestra las citas del paciente autenticado.
      */
     public function misCitas(): void
     {
@@ -202,8 +210,12 @@ class CitaController
 
         try {
             $service = new CitaService();
-            $citas = $service->obtenerCitasPaciente((int) $_SESSION['user']['id']);
+
+            $citas = $service->obtenerCitasPaciente(
+                (int) $_SESSION['user']['id']
+            );
         } catch (Exception $exception) {
+            // Evita exponer detalles internos al usuario.
             $citas = [];
         }
 
@@ -211,44 +223,7 @@ class CitaController
     }
 
     /**
-     * Permite al paciente cancelar una cita programada o pendiente.
-     */
-    public function cancelar(): void
-    {
-        AuthMiddleware::handle();
-        RoleMiddleware::handle([3]);
-
-        $idCita = filter_var(
-            $_POST['id_cita'] ?? null,
-            FILTER_VALIDATE_INT
-        );
-
-        $urlCitas = '/paciente/citas';
-
-        if ($idCita === false || $idCita === null || $idCita < 1) {
-            $_SESSION['cita_errors'] = ['La cita seleccionada no es válida.'];
-            header('Location: ' . $urlCitas);
-            exit;
-        }
-
-        try {
-            $service = new CitaService();
-            $service->cancelarCitaPaciente(
-                (int) $idCita,
-                (int) $_SESSION['user']['id']
-            );
-
-            $_SESSION['cita_success'] = 'La cita ha sido cancelada correctamente.';
-        } catch (Exception $exception) {
-            $_SESSION['cita_errors'] = [$exception->getMessage()];
-        }
-
-        header('Location: ' . $urlCitas);
-        exit;
-    }
-
-    /**
-     * Redirige al calendario mostrando un mensaje de error.
+     * Redirige a una URL mostrando un mensaje de error.
      */
     private function redirectWithError(
         string $url,
@@ -261,7 +236,7 @@ class CitaController
     }
 
     /**
-     * Envía una respuesta JSON.
+     * Envía una respuesta JSON y finaliza la ejecución.
      */
     private function jsonResponse(
         array $data,
