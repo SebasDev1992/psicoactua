@@ -1,18 +1,28 @@
 <?php
-require_once __DIR__ . '/../middleware/AuthMiddleware.php';
 
 /**
- * Atiende la portada dentro del layout general de la aplicación.
+ * Controlador encargado de gestionar la página principal
+ * de la aplicación.
  */
 class HomeController
 {
-    public function index()
+    public function index(): void
     {
-        // La portada actual solo está disponible para sesiones autenticadas.
-        AuthMiddleware::handle();
-        $title = 'Inicio | Psico Actúa';
+        // Si no existe una sesión autenticada,
+        // redirige al login sin generar mensajes de error.
+        if (!isset($_SESSION['user'])) {
 
-        // Captura la vista para insertarla después en el layout compartido.
+            $basePath = defined('APP_BASE_PATH')
+                ? rtrim((string) APP_BASE_PATH, '/')
+                : '';
+
+            header('Location: ' . $basePath . '/login');
+            exit;
+        }
+
+        $title = 'Inicio | PsicoActúa';
+
+        // Captura la vista para insertarla en el layout compartido.
         ob_start();
 
         require_once __DIR__ . '/../../resources/views/home/index.php';

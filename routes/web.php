@@ -10,6 +10,7 @@ require_once __DIR__ . '/../app/controllers/HomeController.php';
 require_once __DIR__ . '/../app/controllers/AuthController.php';
 require_once __DIR__ . '/../app/controllers/PatientController.php';
 require_once __DIR__ . '/../app/controllers/PsychologistController.php';
+require_once __DIR__ . '/../app/controllers/HistoriaClinicaController.php';
 require_once __DIR__ . '/../app/controllers/AdminController.php';
 require_once __DIR__ . '/../app/controllers/CitaController.php';
 
@@ -103,6 +104,33 @@ $router->get('/psicologo/agenda', [PsychologistController::class, 'agenda']);
 $router->post(
     '/psicologo/agenda/estado',
     [PsychologistController::class, 'actualizarEstadoCita']
+);
+
+/**
+ * =========================================================
+ * HISTORIAS CLÍNICAS
+ * =========================================================
+ *
+ * Permite al psicólogo consultar las historias clínicas
+ * y registrar evoluciones asociadas a sus citas.
+ */
+
+// Muestra los pacientes relacionados con el psicólogo.
+$router->get(
+    '/psicologo/historias',
+    [HistoriaClinicaController::class, 'index']
+);
+
+// Muestra la historia clínica de un paciente.
+$router->get(
+    '/psicologo/historias/paciente',
+    [HistoriaClinicaController::class, 'mostrar']
+);
+
+// Registra una evolución clínica asociada a una cita.
+$router->post(
+    '/psicologo/historias/registro',
+    [HistoriaClinicaController::class, 'agregarDetalle']
 );
 
 

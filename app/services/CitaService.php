@@ -281,6 +281,53 @@ class CitaService
             (int) $psicologo['id_psi']
         );
     }
+    /**
+     * Obtiene las citas que ya terminaron y requieren
+     * el registro de una evolución clínica.
+     *
+     * Solo devuelve citas:
+     * - Pertenecientes al psicólogo autenticado.
+     * - Con estado confirmada.
+     * - Cuya duración de 60 minutos ya haya finalizado.
+     * - Que todavía no tengan un detalle clínico registrado.
+     */
+    public function obtenerCitasPendientesDeEvolucion(
+        int $idUsuario
+    ): array {
+        if ($idUsuario < 1) {
+            throw new InvalidArgumentException(
+                'El usuario seleccionado no es válido.'
+            );
+        }
+
+        $psychologistModel = new Psychologist();
+
+        $psicologo = $psychologistModel->findByUserId($idUsuario);
+
+        if ($psicologo === null) {
+            throw new RuntimeException(
+                'No se encontró el perfil del psicólogo.'
+            );
+        }
+
+        $zonaHoraria = new DateTimeZone(self::ZONA_HORARIA);
+
+        // Calcula el momento máximo de inicio de una cita
+        // que ya debió haber terminado.
+        $fechaHoraLimite = (new DateTimeImmutable(
+            'now',
+            $zonaHoraria
+        ))->modify(
+            '-' . self::DURACION_CITA . ' minutes'
+        )->format('Y-m-d H:i:s');
+
+        $citaModel = new Cita();
+
+        return $citaModel->getPendingClinicalRecordAppointments(
+            (int) $psicologo['id_psi'],
+            $fechaHoraLimite
+        );
+    }
 
     /**
      * Actualiza el estado de una cita del psicólogo.

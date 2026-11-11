@@ -21,9 +21,12 @@ class PsychologistController
 
         require_once __DIR__ . '/../views/psychologist/index.php';
     }
-
     /**
      * Muestra la agenda del psicólogo autenticado.
+     *
+     * Obtiene:
+     * - Todas las citas del psicólogo.
+     * - Citas finalizadas pendientes de evolución clínica.
      */
     public function agenda(): void
     {
@@ -32,21 +35,43 @@ class PsychologistController
 
         $userId = (int) $_SESSION['user']['id'];
 
-        if (empty($_SESSION['csrf_token'])) {
-            $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+        if (
+            !isset($_SESSION['csrf_token']) ||
+            !is_string($_SESSION['csrf_token']) ||
+            $_SESSION['csrf_token'] === ''
+        ) {
+            $_SESSION['csrf_token'] = bin2hex(
+                random_bytes(32)
+            );
         }
 
         $citaService = new CitaService();
 
         try {
-            $citas = $citaService->obtenerAgendaPsicologo($userId);
-        } catch (RuntimeException $e) {
-            http_response_code(404);
-            exit($e->getMessage());
+            // Obtiene todas las citas del psicólogo.
+            $citas = $citaService->obtenerAgendaPsicologo(
+                $userId
+            );
+
+            // Obtiene las citas que requieren evolución clínica.
+            $citasPendientesDeEvolucion =
+                $citaService->obtenerCitasPendientesDeEvolucion(
+                    $userId
+                );
+
+        } catch (Throwable $exception) {
+            error_log(
+                'Error al cargar la agenda del psicólogo: '
+                . $exception->getMessage()
+            );
+
+            http_response_code(500);
+            exit('No fue posible cargar la agenda del psicólogo.');
         }
 
         require_once __DIR__ . '/../views/psychologist/agenda.php';
     }
+
 
     /**
      * Actualiza el estado de una cita desde la agenda.

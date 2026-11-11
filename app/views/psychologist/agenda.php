@@ -5,28 +5,37 @@
  *
  * Variables recibidas desde el controlador:
  * @var array $citas
+ * @var array $citasPendientesDeEvolucion
  */
 
-// Recupera los mensajes temporales enviados por el controlador.
+// Recupera los mensajes temporales.
 $success = $_SESSION['success'] ?? null;
 $error = $_SESSION['error'] ?? null;
 
-// Elimina los mensajes para que solo aparezcan una vez.
 unset($_SESSION['success'], $_SESSION['error']);
 
-// Obtiene la fecha y hora actual para distinguir las citas próximas.
+// Configuración de fecha y hora.
 $zonaHoraria = new DateTimeZone('America/Bogota');
 $ahora = new DateTimeImmutable('now', $zonaHoraria);
 
-// Separa las citas según su estado y fecha.
+// Duración estándar de las citas.
+$duracionCita = 60;
+
+// Garantiza que las variables sean arreglos.
+$citas = is_array($citas ?? null) ? $citas : [];
+
+$citasPendientesDeEvolucion = is_array(
+    $citasPendientesDeEvolucion ?? null
+) ? $citasPendientesDeEvolucion : [];
+
+// Separa las citas por estado y fecha.
 $citasPendientes = [];
 $citasProximas = [];
 
 foreach ($citas as $cita) {
 
-    // Combina la fecha y la hora almacenadas en la base de datos.
     $fechaHoraCita = DateTimeImmutable::createFromFormat(
-        'Y-m-d H:i:s',
+        '!Y-m-d H:i:s',
         $cita['fecha'] . ' ' . $cita['hora'],
         $zonaHoraria
     );
@@ -35,21 +44,70 @@ foreach ($citas as $cita) {
         continue;
     }
 
-    // Las citas pendientes requieren una acción del psicólogo.
+    // Solicitudes que necesitan confirmación o cancelación.
     if ($cita['estado'] === 'pendiente') {
         $citasPendientes[] = $cita;
         continue;
     }
 
-    // Las citas confirmadas que todavía no han ocurrido
-    // se muestran como próximas citas.
-    if (
-        $cita['estado'] === 'confirmada' &&
-        $fechaHoraCita >= $ahora
-    ) {
-        $citasProximas[] = $cita;
+    // Citas confirmadas que todavía no han terminado.
+    if ($cita['estado'] === 'confirmada') {
+
+        $fechaHoraFin = $fechaHoraCita->modify(
+            '+' . $duracionCita . ' minutes'
+        );
+
+        if ($fechaHoraFin > $ahora) {
+            $citasProximas[] = $cita;
+        }
     }
 }
+
+// Construye las rutas respetando la ubicación de la aplicación.
+$basePath = defined('APP_BASE_PATH')
+    ? rtrim((string) APP_BASE_PATH, '/')
+    : '';
+
+$urlAgenda = $basePath . '/psicologo/agenda/estado';
+
+$urlHistorias = $basePath . '/psicologo/historias/paciente';
+
+// Funciones auxiliares para mostrar datos de forma segura.
+$escapar = static function ($valor): string {
+    return htmlspecialchars(
+        (string) $valor,
+        ENT_QUOTES,
+        'UTF-8'
+    );
+};
+
+$formatearFecha = static function (string $fecha) use (
+    $zonaHoraria
+): string {
+    $resultado = DateTimeImmutable::createFromFormat(
+        '!Y-m-d',
+        $fecha,
+        $zonaHoraria
+    );
+
+    return $resultado !== false
+        ? $resultado->format('d/m/Y')
+        : 'Fecha no válida';
+};
+
+$formatearHora = static function (string $hora) use (
+    $zonaHoraria
+): string {
+    $resultado = DateTimeImmutable::createFromFormat(
+        '!H:i:s',
+        $hora,
+        $zonaHoraria
+    );
+
+    return $resultado !== false
+        ? $resultado->format('g:i A')
+        : 'Hora no válida';
+};
 
 ?>
 
@@ -57,6 +115,7 @@ foreach ($citas as $cita) {
 <html lang="es">
 
 <head>
+
     <meta charset="UTF-8">
 
     <meta
@@ -68,13 +127,14 @@ foreach ($citas as $cita) {
 
     <link
         rel="stylesheet"
-        href="/assets/css/app.css"
+        href="<?= $escapar($basePath . '/assets/css/app.css') ?>"
     >
+
 </head>
 
 <body class="min-h-screen bg-slate-100">
 
-    <!-- Encabezado principal de la sección. -->
+    <!-- Encabezado principal. -->
     <header class="bg-slate-900 text-white">
 
         <div
@@ -94,9 +154,8 @@ foreach ($citas as $cita) {
 
             </div>
 
-            <!-- Regresa al panel principal del psicólogo. -->
             <a
-                href="/psicologo"
+                href="<?= $escapar($basePath . '/psicologo') ?>"
                 class="rounded-lg border border-slate-600
                        px-4 py-2 text-sm font-semibold
                        transition hover:bg-slate-800"
@@ -111,7 +170,7 @@ foreach ($citas as $cita) {
 
     <main class="mx-auto max-w-6xl px-6 py-10">
 
-        <!-- Mensaje mostrado después de confirmar o cancelar una cita. -->
+        <!-- Mensaje de éxito. -->
         <?php if ($success !== null): ?>
 
             <div
@@ -119,17 +178,13 @@ foreach ($citas as $cita) {
                        bg-green-50 px-4 py-3 text-sm
                        font-medium text-green-800"
             >
-                <?= htmlspecialchars(
-                    $success,
-                    ENT_QUOTES,
-                    'UTF-8'
-                ) ?>
+                <?= $escapar($success) ?>
             </div>
 
         <?php endif; ?>
 
 
-        <!-- Mensaje mostrado cuando ocurre un error. -->
+        <!-- Mensaje de error. -->
         <?php if ($error !== null): ?>
 
             <div
@@ -137,18 +192,14 @@ foreach ($citas as $cita) {
                        bg-red-50 px-4 py-3 text-sm
                        font-medium text-red-700"
             >
-                <?= htmlspecialchars(
-                    $error,
-                    ENT_QUOTES,
-                    'UTF-8'
-                ) ?>
+                <?= $escapar($error) ?>
             </div>
 
         <?php endif; ?>
 
 
         <!-- =====================================================
-             SOLICITUDES PENDIENTES
+             1. SOLICITUDES PENDIENTES
              ===================================================== -->
 
         <section class="mb-8 rounded-2xl bg-white p-8 shadow-sm">
@@ -217,65 +268,24 @@ foreach ($citas as $cita) {
 
                                 <tr class="border-b border-slate-100">
 
-                                    <!-- Nombre completo del paciente. -->
                                     <td class="px-4 py-4">
-
-                                        <?= htmlspecialchars(
-                                            $cita['nom'] . ' ' . $cita['ape'],
-                                            ENT_QUOTES,
-                                            'UTF-8'
+                                        <?= $escapar(
+                                            $cita['nom'] . ' ' . $cita['ape']
                                         ) ?>
-
                                     </td>
 
-
-                                    <!-- Fecha de la cita. -->
                                     <td class="px-4 py-4">
-
-                                        <?php
-                                        $fecha = DateTimeImmutable::createFromFormat(
-                                            'Y-m-d',
-                                            $cita['fecha'],
-                                            $zonaHoraria
-                                        );
-                                        ?>
-
-                                        <?= $fecha
-                                            ? htmlspecialchars(
-                                                $fecha->format('d/m/Y'),
-                                                ENT_QUOTES,
-                                                'UTF-8'
-                                            )
-                                            : 'Fecha no válida'
-                                        ?>
-
+                                        <?= $escapar(
+                                            $formatearFecha($cita['fecha'])
+                                        ) ?>
                                     </td>
 
-
-                                    <!-- Hora de la cita en formato de 12 horas. -->
                                     <td class="px-4 py-4">
-
-                                        <?php
-                                        $hora = DateTimeImmutable::createFromFormat(
-                                            'H:i:s',
-                                            $cita['hora'],
-                                            $zonaHoraria
-                                        );
-                                        ?>
-
-                                        <?= $hora
-                                            ? htmlspecialchars(
-                                                $hora->format('g:i A'),
-                                                ENT_QUOTES,
-                                                'UTF-8'
-                                            )
-                                            : 'Hora no válida'
-                                        ?>
-
+                                        <?= $escapar(
+                                            $formatearHora($cita['hora'])
+                                        ) ?>
                                     </td>
 
-
-                                    <!-- Estado actual de la solicitud. -->
                                     <td class="px-4 py-4">
 
                                         <span
@@ -288,25 +298,21 @@ foreach ($citas as $cita) {
 
                                     </td>
 
-
-                                    <!-- Acciones disponibles para una cita pendiente. -->
                                     <td class="px-4 py-4">
 
                                         <div class="flex flex-wrap gap-2">
 
-                                            <!-- Formulario para confirmar la cita. -->
+                                            <!-- Confirmar cita. -->
                                             <form
-                                                action="/psicologo/agenda/estado"
+                                                action="<?= $escapar($urlAgenda) ?>"
                                                 method="POST"
                                             >
 
                                                 <input
                                                     type="hidden"
                                                     name="_token"
-                                                    value="<?= htmlspecialchars(
-                                                        $_SESSION['csrf_token'] ?? '',
-                                                        ENT_QUOTES,
-                                                        'UTF-8'
+                                                    value="<?= $escapar(
+                                                        $_SESSION['csrf_token'] ?? ''
                                                     ) ?>"
                                                 >
 
@@ -335,9 +341,9 @@ foreach ($citas as $cita) {
                                             </form>
 
 
-                                            <!-- Formulario para cancelar la cita. -->
+                                            <!-- Cancelar cita. -->
                                             <form
-                                                action="/psicologo/agenda/estado"
+                                                action="<?= $escapar($urlAgenda) ?>"
                                                 method="POST"
                                                 onsubmit="return confirm(
                                                     '¿Deseas cancelar esta cita?'
@@ -347,10 +353,8 @@ foreach ($citas as $cita) {
                                                 <input
                                                     type="hidden"
                                                     name="_token"
-                                                    value="<?= htmlspecialchars(
-                                                        $_SESSION['csrf_token'] ?? '',
-                                                        ENT_QUOTES,
-                                                        'UTF-8'
+                                                    value="<?= $escapar(
+                                                        $_SESSION['csrf_token'] ?? ''
                                                     ) ?>"
                                                 >
 
@@ -398,10 +402,10 @@ foreach ($citas as $cita) {
 
 
         <!-- =====================================================
-             PRÓXIMAS CITAS CONFIRMADAS
+             2. PRÓXIMAS CITAS Y CITAS EN CURSO
              ===================================================== -->
 
-        <section class="rounded-2xl bg-white p-8 shadow-sm">
+        <section class="mb-8 rounded-2xl bg-white p-8 shadow-sm">
 
             <div class="mb-6">
 
@@ -410,7 +414,7 @@ foreach ($citas as $cita) {
                 </h2>
 
                 <p class="mt-2 text-slate-600">
-                    Citas confirmadas que todavía están pendientes de atención.
+                    Citas confirmadas que todavía no han finalizado.
                 </p>
 
             </div>
@@ -462,65 +466,24 @@ foreach ($citas as $cita) {
 
                                 <tr class="border-b border-slate-100">
 
-                                    <!-- Nombre completo del paciente. -->
                                     <td class="px-4 py-4">
-
-                                        <?= htmlspecialchars(
-                                            $cita['nom'] . ' ' . $cita['ape'],
-                                            ENT_QUOTES,
-                                            'UTF-8'
+                                        <?= $escapar(
+                                            $cita['nom'] . ' ' . $cita['ape']
                                         ) ?>
-
                                     </td>
 
-
-                                    <!-- Fecha de la cita. -->
                                     <td class="px-4 py-4">
-
-                                        <?php
-                                        $fecha = DateTimeImmutable::createFromFormat(
-                                            'Y-m-d',
-                                            $cita['fecha'],
-                                            $zonaHoraria
-                                        );
-                                        ?>
-
-                                        <?= $fecha
-                                            ? htmlspecialchars(
-                                                $fecha->format('d/m/Y'),
-                                                ENT_QUOTES,
-                                                'UTF-8'
-                                            )
-                                            : 'Fecha no válida'
-                                        ?>
-
+                                        <?= $escapar(
+                                            $formatearFecha($cita['fecha'])
+                                        ) ?>
                                     </td>
 
-
-                                    <!-- Hora de la cita en formato de 12 horas. -->
                                     <td class="px-4 py-4">
-
-                                        <?php
-                                        $hora = DateTimeImmutable::createFromFormat(
-                                            'H:i:s',
-                                            $cita['hora'],
-                                            $zonaHoraria
-                                        );
-                                        ?>
-
-                                        <?= $hora
-                                            ? htmlspecialchars(
-                                                $hora->format('g:i A'),
-                                                ENT_QUOTES,
-                                                'UTF-8'
-                                            )
-                                            : 'Hora no válida'
-                                        ?>
-
+                                        <?= $escapar(
+                                            $formatearHora($cita['hora'])
+                                        ) ?>
                                     </td>
 
-
-                                    <!-- Estado de la cita. -->
                                     <td class="px-4 py-4">
 
                                         <span
@@ -530,6 +493,158 @@ foreach ($citas as $cita) {
                                         >
                                             Confirmada
                                         </span>
+
+                                    </td>
+
+                                </tr>
+
+                            <?php endforeach; ?>
+
+                        </tbody>
+
+                    </table>
+
+                </div>
+
+            <?php endif; ?>
+
+        </section>
+
+
+        <!-- =====================================================
+             3. CITAS FINALIZADAS PENDIENTES DE EVOLUCIÓN
+             ===================================================== -->
+
+        <section class="rounded-2xl bg-white p-8 shadow-sm">
+
+            <div class="mb-6">
+
+                <h2 class="text-2xl font-bold text-slate-900">
+                    Atenciones pendientes de evolución
+                </h2>
+
+                <p class="mt-2 text-slate-600">
+                    Citas que ya finalizaron y todavía necesitan
+                    su correspondiente registro clínico.
+                </p>
+
+            </div>
+
+
+            <?php if ($citasPendientesDeEvolucion === []): ?>
+
+                <div
+                    class="rounded-lg border border-slate-200
+                           bg-slate-50 px-4 py-5 text-slate-600"
+                >
+                    No tienes atenciones pendientes de evolución clínica.
+                </div>
+
+            <?php else: ?>
+
+                <div class="overflow-x-auto">
+
+                    <table class="w-full text-left">
+
+                        <thead>
+
+                            <tr class="border-b border-slate-200">
+
+                                <th class="px-4 py-3 text-sm font-semibold">
+                                    Paciente
+                                </th>
+
+                                <th class="px-4 py-3 text-sm font-semibold">
+                                    Fecha
+                                </th>
+
+                                <th class="px-4 py-3 text-sm font-semibold">
+                                    Hora
+                                </th>
+
+                                <th class="px-4 py-3 text-sm font-semibold">
+                                    Estado
+                                </th>
+
+                                <th class="px-4 py-3 text-sm font-semibold">
+                                    Acción
+                                </th>
+
+                            </tr>
+
+                        </thead>
+
+
+                        <tbody>
+
+                            <?php foreach (
+                                $citasPendientesDeEvolucion as $cita
+                            ): ?>
+
+                                <tr class="border-b border-slate-100">
+
+                                    <td class="px-4 py-4">
+
+                                        <?= $escapar(
+                                            $cita['nom'] . ' ' . $cita['ape']
+                                        ) ?>
+
+                                    </td>
+
+                                    <td class="px-4 py-4">
+
+                                        <?= $escapar(
+                                            $formatearFecha($cita['fecha'])
+                                        ) ?>
+
+                                    </td>
+
+                                    <td class="px-4 py-4">
+
+                                        <?= $escapar(
+                                            $formatearHora($cita['hora'])
+                                        ) ?>
+
+                                    </td>
+
+                                    <td class="px-4 py-4">
+
+                                        <span
+                                            class="rounded-full bg-orange-100
+                                                   px-3 py-1 text-xs font-semibold
+                                                   text-orange-800"
+                                        >
+                                            Pendiente de evolución
+                                        </span>
+
+                                    </td>
+
+                                    <td class="px-4 py-4">
+
+                                        <?php if ((int) $cita['id_pac'] > 0): ?>
+
+                                            <a
+                                                href="<?= $escapar(
+                                                    $urlHistorias
+                                                    . '?id_pac='
+                                                    . (int) $cita['id_pac']
+                                                ) ?>"
+                                                class="inline-block rounded-lg
+                                                       bg-indigo-600 px-4 py-2
+                                                       text-sm font-semibold
+                                                       text-white transition
+                                                       hover:bg-indigo-700"
+                                            >
+                                                Abrir historia clínica
+                                            </a>
+
+                                        <?php else: ?>
+
+                                            <span class="text-sm text-red-600">
+                                                Paciente no identificado
+                                            </span>
+
+                                        <?php endif; ?>
 
                                     </td>
 

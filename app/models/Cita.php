@@ -10,6 +10,7 @@ require_once __DIR__ . '/../../core/model.php';
  * - Validación de disponibilidad.
  * - Validación de citas simultáneas del paciente.
  * - Creación de nuevas citas.
+ * - Consulta de citas pendientes de evolución clínica.
  */
 class Cita extends Model
 {
@@ -32,6 +33,7 @@ class Cita extends Model
         ";
 
         $stmt = $this->database->prepare($sql);
+
         $stmt->execute([
             ':id_psi' => $psychologistId,
             ':fecha' => $date,
@@ -59,8 +61,9 @@ class Cita extends Model
               AND hora = :hora
               AND estado <> 'cancelada'
         ";
-        //statement(sentencia) para preparar la consulta y luego ejecutarla con los parámetros proporcionados
+
         $stmt = $this->database->prepare($sql);
+
         $stmt->execute([
             ':id_psi' => $psychologistId,
             ':fecha' => $date,
@@ -89,6 +92,7 @@ class Cita extends Model
         ";
 
         $stmt = $this->database->prepare($sql);
+
         $stmt->execute([
             ':id_pac' => $patientId,
             ':fecha' => $date,
@@ -124,6 +128,7 @@ class Cita extends Model
         ";
 
         $stmt = $this->database->prepare($sql);
+
         $stmt->execute([
             ':id_pac' => $patientId,
             ':id_psi' => $psychologistId,
@@ -136,12 +141,16 @@ class Cita extends Model
 
     /**
      * Obtiene las citas del psicólogo con los datos del paciente.
+     *
+     * Incluye id_pac para permitir la navegación hacia
+     * la historia clínica correspondiente.
      */
     public function getByPsychologistId(int $idPsicologo): array
     {
         $sql = "
             SELECT
                 c.id_cita,
+                c.id_pac,
                 c.fecha,
                 c.hora,
                 c.estado,
@@ -157,8 +166,60 @@ class Cita extends Model
         ";
 
         $stmt = $this->database->prepare($sql);
+
         $stmt->execute([
-            ':id_psi' => $idPsicologo
+            ':id_psi' => $idPsicologo,
+        ]);
+
+        return $stmt->fetchAll();
+    }
+
+    /**
+     * Obtiene las citas que requieren una evolución clínica.
+     *
+     * Condiciones:
+     * - Pertenecen al psicólogo autenticado.
+     * - Están confirmadas.
+     * - Su hora de finalización ya pasó.
+     * - No tienen un detalle clínico registrado.
+     *
+     * $fechaHoraLimite corresponde a la hora actual
+     * menos la duración de una cita.
+     */
+    public function getPendingClinicalRecordAppointments(
+        int $idPsicologo,
+        string $fechaHoraLimite
+    ): array {
+        $sql = "
+            SELECT
+                c.id_cita,
+                c.id_pac,
+                c.fecha,
+                c.hora,
+                c.estado,
+                u.nom,
+                u.ape
+            FROM citas AS c
+            INNER JOIN pacientes AS p
+                ON p.id_pac = c.id_pac
+            INNER JOIN users AS u
+                ON u.id_user = p.id_user
+            WHERE c.id_psi = :id_psi
+              AND c.estado = 'confirmada'
+              AND TIMESTAMP(c.fecha, c.hora) <= :fecha_limite
+              AND NOT EXISTS (
+                    SELECT 1
+                    FROM historia_detalle AS hd
+                    WHERE hd.id_cita = c.id_cita
+              )
+            ORDER BY c.fecha DESC, c.hora DESC
+        ";
+
+        $stmt = $this->database->prepare($sql);
+
+        $stmt->execute([
+            ':id_psi' => $idPsicologo,
+            ':fecha_limite' => $fechaHoraLimite,
         ]);
 
         return $stmt->fetchAll();
@@ -166,6 +227,10 @@ class Cita extends Model
 
     /**
      * Actualiza el estado de una cita pendiente.
+     *
+     * Se utiliza para confirmar o cancelar solicitudes.
+     * El estado atendida se gestiona exclusivamente
+     * desde la transacción del registro clínico.
      */
     public function updateStatus(
         int $idCita,
@@ -176,17 +241,18 @@ class Cita extends Model
             UPDATE citas
             SET estado = :estado
             WHERE id_cita = :id_cita
-            AND id_psi = :id_psi
-            AND estado = 'pendiente'
+              AND id_psi = :id_psi
+              AND estado = 'pendiente'
         ";
 
         $stmt = $this->database->prepare($sql);
+
         $stmt->execute([
             ':estado' => $estado,
             ':id_cita' => $idCita,
-            ':id_psi' => $idPsicologo
+            ':id_psi' => $idPsicologo,
         ]);
 
-        return $stmt->rowCount() > 0;
+        return $stmt->rowCount() === 1;
     }
 }
