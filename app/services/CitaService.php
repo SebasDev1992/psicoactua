@@ -283,6 +283,30 @@ class CitaService
     }
 
     /**
+     * Obtiene el historial completo de citas del paciente.
+     */
+    public function obtenerHistorialPaciente(int $idUsuario): array
+    {
+        // Obtiene el perfil del paciente asociado al usuario autenticado.
+        $patientModel = new Patient();
+
+        $paciente = $patientModel->findByUserId($idUsuario);
+
+        if ($paciente === null) {
+            throw new RuntimeException(
+                'No se encontró el perfil del paciente.'
+            );
+        }
+
+        // Consulta todas las citas del paciente.
+        $citaModel = new Cita();
+
+        return $citaModel->getByPatientId(
+            (int) $paciente['id_pac']
+        );
+    }
+
+    /**
      * Actualiza el estado de una cita del psicólogo.
      */
     public function actualizarEstadoCita(

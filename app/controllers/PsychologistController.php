@@ -3,6 +3,7 @@
 require_once __DIR__ . '/../models/Psychologist.php';
 require_once __DIR__ . '/../models/Availability.php';
 require_once __DIR__ . '/../services/CitaService.php';
+require_once __DIR__ . '/../models/Cita.php';
 require_once __DIR__ . '/../middleware/AuthMiddleware.php';
 require_once __DIR__ . '/../middleware/RoleMiddleware.php';
 
@@ -21,6 +22,44 @@ class PsychologistController
 
         require_once __DIR__ . '/../views/psychologist/index.php';
     }
+    /**
+     * Muestra los pacientes asociados al psicólogo autenticado.
+     */
+    public function misPacientes(): void
+    {
+        // Verifica que el usuario haya iniciado sesión.
+        AuthMiddleware::handle();
+
+        // Permite el acceso únicamente a los psicólogos.
+        RoleMiddleware::handle([2]);
+
+        // Obtiene el ID del usuario desde la sesión.
+        $userId = (int) $_SESSION['user']['id'];
+
+        // Busca el registro profesional asociado al usuario.
+        $psychologistModel = new Psychologist();
+        $psychologist = $psychologistModel->findByUserId($userId);
+
+        // Verifica que exista el perfil de psicólogo.
+        if ($psychologist === null) {
+            http_response_code(404);
+            exit('No se encontró la información del psicólogo.');
+        }
+
+        // Obtiene el identificador profesional.
+        $psychologistId = (int) $psychologist['id_psi'];
+
+        // Consulta únicamente los pacientes asociados a este psicólogo.
+        $citaModel = new Cita();
+
+        $pacientes = $citaModel->getPatientsByPsychologistId(
+            $psychologistId
+        );
+
+        // Carga la vista del módulo Mis pacientes.
+        require_once __DIR__ . '/../views/psychologist/mis-pacientes.php';
+    }
+
 
     /**
      * Muestra la agenda del psicólogo autenticado.

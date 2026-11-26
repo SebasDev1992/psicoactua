@@ -65,6 +65,21 @@ $router->post('/registro', [AuthController::class, 'register']);
 // Muestra el panel principal del paciente.
 $router->get('/paciente', [PatientController::class, 'index']);
 
+/**
+ * =========================================================
+ * HISTORIAL DE CITAS DEL PACIENTE
+ * =========================================================
+ *
+ * Permite al paciente consultar sus citas anteriores,
+ * canceladas y demás citas registradas.
+ */
+
+// Muestra el historial de citas del paciente.
+$router->get(
+    '/paciente/historial',
+    [CitaController::class, 'historial']
+);
+
 // Muestra el panel principal del psicólogo.
 $router->get('/psicologo', [PsychologistController::class, 'index']);
 
@@ -103,6 +118,21 @@ $router->get('/psicologo/agenda', [PsychologistController::class, 'agenda']);
 $router->post(
     '/psicologo/agenda/estado',
     [PsychologistController::class, 'actualizarEstadoCita']
+);
+
+/**
+ * =========================================================
+ * PACIENTES DEL PSICÓLOGO
+ * =========================================================
+ *
+ * Permite consultar los pacientes que tienen citas
+ * registradas con el psicólogo autenticado.
+ */
+
+// Muestra los pacientes asociados al psicólogo.
+$router->get(
+    '/psicologo/mis-pacientes',
+    [PsychologistController::class, 'misPacientes']
 );
 
 

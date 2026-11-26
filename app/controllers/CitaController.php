@@ -191,6 +191,32 @@ class CitaController
             );
         }
     }
+    /**
+     * Muestra el historial de citas del paciente autenticado.
+     */
+    public function historial(): void
+    {
+        AuthMiddleware::handle();
+        RoleMiddleware::handle([3]);
+
+        $userId = (int) $_SESSION['user']['id'];
+
+        $citaService = new CitaService();
+
+        try {
+            $citas = $citaService->obtenerHistorialPaciente($userId);
+        } catch (RuntimeException $exception) {
+            error_log(
+                'Error al consultar el historial de citas: '
+                . $exception->getMessage()
+            );
+
+            http_response_code(500);
+            exit('No fue posible consultar el historial de citas.');
+        }
+
+        require_once __DIR__ . '/../views/patient/historial.php';
+    }
 
     /**
      * Redirige al calendario mostrando un mensaje de error.

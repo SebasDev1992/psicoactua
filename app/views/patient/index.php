@@ -108,7 +108,7 @@ unset($_SESSION['success']);
             </a>
 
             <a
-                href="#"
+                href="/paciente/historial"
                 class="rounded-2xl bg-white p-6 shadow-sm
                        transition hover:-translate-y-1 hover:shadow-md"
             >

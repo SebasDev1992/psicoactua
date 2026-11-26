@@ -1,3 +1,4 @@
+
 <?php
 
 require_once __DIR__ . '/../../core/model.php';
@@ -10,6 +11,7 @@ require_once __DIR__ . '/../../core/model.php';
  * - Validación de disponibilidad.
  * - Validación de citas simultáneas del paciente.
  * - Creación de nuevas citas.
+ * - Consulta de pacientes asociados a un psicólogo.
  */
 class Cita extends Model
 {
@@ -59,7 +61,7 @@ class Cita extends Model
               AND hora = :hora
               AND estado <> 'cancelada'
         ";
-        //statement(sentencia) para preparar la consulta y luego ejecutarla con los parámetros proporcionados
+
         $stmt = $this->database->prepare($sql);
         $stmt->execute([
             ':id_psi' => $psychologistId,
@@ -159,6 +161,93 @@ class Cita extends Model
         $stmt = $this->database->prepare($sql);
         $stmt->execute([
             ':id_psi' => $idPsicologo
+        ]);
+
+        return $stmt->fetchAll();
+    }
+
+    /**
+     * Obtiene los pacientes asociados a un psicólogo,
+     * sin repetir registros, incluyendo sus datos básicos
+     * y la información de su última cita registrada.
+     */
+    public function getPatientsByPsychologistId(
+        int $psychologistId
+    ): array {
+        $sql = "
+            SELECT
+                p.id_pac,
+                u.nom,
+                u.ape,
+                p.fecha_nac,
+                p.genero,
+                ultima.fecha AS fecha_ultima_cita,
+                ultima.hora AS hora_ultima_cita,
+                ultima.estado AS estado_ultima_cita
+            FROM pacientes AS p
+
+            INNER JOIN users AS u
+                ON u.id_user = p.id_user
+
+            INNER JOIN (
+                SELECT c1.*
+                FROM citas AS c1
+
+                INNER JOIN (
+                    SELECT
+                        id_pac,
+                        MAX(CONCAT(fecha, ' ', hora)) AS ultima_fecha_hora
+                    FROM citas
+                    WHERE id_psi = :id_psi_resumen
+                    GROUP BY id_pac
+                ) AS resumen
+                    ON resumen.id_pac = c1.id_pac
+                    AND CONCAT(c1.fecha, ' ', c1.hora) = resumen.ultima_fecha_hora
+
+                WHERE c1.id_psi = :id_psi_detalle
+            ) AS ultima
+                ON ultima.id_pac = p.id_pac
+
+            ORDER BY u.nom ASC, u.ape ASC
+        ";
+
+        $stmt = $this->database->prepare($sql);
+
+        $stmt->execute([
+            ':id_psi_resumen' => $psychologistId,
+            ':id_psi_detalle' => $psychologistId
+        ]);
+
+        return $stmt->fetchAll();
+    }
+
+    /**
+     * Obtiene todas las citas registradas de un paciente,
+     * incluyendo las canceladas y las fechas anteriores.
+     */
+    public function getByPatientId(int $patientId): array
+    {
+        $sql = "
+            SELECT
+                c.id_cita,
+                c.fecha,
+                c.hora,
+                c.estado,
+                u.nom,
+                u.ape
+            FROM citas c
+            INNER JOIN psicologos p
+                ON p.id_psi = c.id_psi
+            INNER JOIN users u
+                ON u.id_user = p.id_user
+            WHERE c.id_pac = :id_pac
+            ORDER BY c.fecha DESC, c.hora DESC
+        ";
+
+        $stmt = $this->database->prepare($sql);
+
+        $stmt->execute([
+            ':id_pac' => $patientId,
         ]);
 
         return $stmt->fetchAll();
