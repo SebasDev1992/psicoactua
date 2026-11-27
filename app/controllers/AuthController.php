@@ -1,11 +1,12 @@
 <?php
+
 require_once __DIR__ . '/../../core/database.php';
 require_once __DIR__ . '/../models/Patient.php';
 require_once __DIR__ . '/../models/User.php';
 
 /**
- * Controlador encargado de la autenticación de usuarios.
- */
+* Controlador encargado de la autenticación de usuarios.
+*/
 class AuthController
 {
     /**
@@ -13,28 +14,39 @@ class AuthController
      */
     public function showLogin(): void
     {
+        $this->generarTokenCsrf();
+
         require_once __DIR__ . '/../views/auth/login.php';
     }
+
     /**
      * Muestra el formulario de registro de pacientes.
      */
     public function showRegister(): void
     {
+        $this->generarTokenCsrf();
+
         require_once __DIR__ . '/../views/auth/register.php';
     }
+
     /**
-     * Procesa el registro de un nuevo paciente.
+     * Procesa el registro de un paciente.
      */
     public function register(): void
     {
-        // Normaliza la entrada antes de aplicar las reglas del registro.
-        $name = trim($_POST['name'] ?? '');
-        $lastName = trim($_POST['last_name'] ?? '');
-        $email = strtolower(trim($_POST['email'] ?? ''));
-        $phone = trim($_POST['phone'] ?? '');
-        $password = $_POST['password'] ?? '';
-        $passwordConfirmation = $_POST['password_confirmation'] ?? '';
-        $privacyPolicy = $_POST['privacy_policy'] ?? null;
+        $this->validarTokenCsrf();
+
+        $name = $this->obtenerTextoPost('name');
+        $lastName = $this->obtenerTextoPost('last_name');
+        $email = strtolower($this->obtenerTextoPost('email'));
+        $phone = $this->obtenerTextoPost('phone');
+
+        $password = $this->obtenerTextoPost('password');
+        $passwordConfirmation = $this->obtenerTextoPost(
+            'password_confirmation'
+        );
+
+        $privacyPolicy = $this->obtenerTextoPost('privacy_policy');
 
         $errors = [];
 
@@ -46,7 +58,7 @@ class AuthController
             $errors[] = 'Los apellidos son obligatorios.';
         }
 
-        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        if ($email === '' || !filter_var($email, FILTER_VALIDATE_EMAIL)) {
             $errors[] = 'El correo electrónico no es válido.';
         }
 
@@ -66,16 +78,96 @@ class AuthController
             $errors[] = 'Debes aceptar la política de privacidad.';
         }
 
-        // El modelo concentra la consulta que evita correos duplicados.
+        // Evita superar la longitud permitida por la base de datos.
+        if (
+            strlen($name) > 100 ||
+            strlen($lastName) > 100 ||
+            strlen($email) > 100 ||
+            strlen($phone) > 100
+        ) {
+            $errors[] = 'Uno o más campos superan la longitud permitida.';
+        }
+
         $userModel = new User();
 
-        if ($email !== '' && $userModel->emailExists($email)) {
+        if (
+            $email !== '' &&
+            filter_var($email, FILTER_VALIDATE_EMAIL) &&
+            $userModel->emailExists($email)
+        ) {
             $errors[] = 'El correo electrónico ya está registrado.';
         }
 
         if ($errors !== []) {
-            // Conserva solo datos no sensibles para volver a mostrar el formulario.
             $_SESSION['register_errors'] = $errors;
+
+            // Conserva únicamente los datos que pueden volver al formulario.
+            $_SESSION['register_old'] = [
+                'name' => $name,
+                'last_name' => $lastName,
+                'email' => $email,
+                'phone' => $phone,
+            ];
+
+            $this->redirigir('/registro');
+        }
+
+        $db = null;
+
+        try {
+            $database = new Database();
+            $db = $database->connection();
+
+            $db->beginTransaction();
+
+            // Ambos modelos utilizan la misma conexión transaccional.
+            $userModel = new User($db);
+            $patientModel = new Patient($db);
+
+            $userId = $userModel->create([
+                'role_id' => 3,
+                'name' => $name,
+                'last_name' => $lastName,
+                'email' => $email,
+                'password' => password_hash(
+                    $password,
+                    PASSWORD_DEFAULT
+                ),
+                'phone' => $phone,
+                'status' => 1,
+            ]);
+
+            $patientModel->create($userId);
+
+            $db->commit();
+
+            // Renueva la sesión después de autenticar al usuario.
+            session_regenerate_id(true);
+
+            $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+
+            $_SESSION['user'] = [
+                'id' => $userId,
+                'role_id' => 3,
+                'name' => $name,
+                'last_name' => $lastName,
+                'email' => $email,
+            ];
+
+            $this->redirectByRole(3);
+        } catch (Throwable $exception) {
+            if ($db instanceof PDO && $db->inTransaction()) {
+                $db->rollBack();
+            }
+
+            error_log(
+                'Error durante el registro de paciente: '
+                . $exception->getMessage()
+            );
+
+            $_SESSION['register_errors'] = [
+                'No fue posible completar el registro. Inténtalo nuevamente.',
+            ];
 
             $_SESSION['register_old'] = [
                 'name' => $name,
@@ -84,61 +176,8 @@ class AuthController
                 'phone' => $phone,
             ];
 
-            header('Location: /registro');
-            exit;
+            $this->redirigir('/registro');
         }
-
-// Una misma conexión permite crear usuario y paciente como una sola operación.
-$database = new Database();
-$db = $database->connection();
-
-try {
-    $db->beginTransaction();
-
-    // Ambos modelos trabajan con la misma conexión PDO.
-    $userModel = new User($db);
-    $patientModel = new Patient($db);
-
-    // Los nuevos registros se crean como pacientes activos (rol 3).
-    $userId = $userModel->create([
-        'role_id' => 3,
-        'name' => $name,
-        'last_name' => $lastName,
-        'email' => $email,
-        'password' => password_hash($password, PASSWORD_DEFAULT),
-        'phone' => $phone,
-        'status' => 1,
-    ]);
-
-    // Crea la ficha del paciente relacionada con el usuario recién creado.
-    $patientModel->create($userId);
-
-    // Confirma ambas operaciones únicamente cuando todo salió bien.
-    $db->commit();
-    } catch (Throwable $exception) {
-        // Deshace cualquier cambio realizado dentro de la transacción.
-        if ($db->inTransaction()) {
-            $db->rollBack();
-        }
-
-        $_SESSION['register_errors'] = [
-            'No fue posible completar el registro. Inténtalo nuevamente.'
-        ];
-
-        header('Location: /registro');
-        exit;
-    }
-
-        // Esta estructura identifica al usuario en las rutas protegidas.
-        $_SESSION['user'] = [
-            'id' => $userId,
-            'role_id' => 3,
-            'name' => $name,
-            'last_name' => $lastName,
-            'email' => $email,
-        ];
-
-        $this->redirectByRole(3);
     }
 
     /**
@@ -146,10 +185,10 @@ try {
      */
     public function login(): void
     {
-        // Valida primero lo mínimo para no consultar datos incompletos.
-        $email = trim($_POST['email'] ?? '');
-        $password = $_POST['password'] ?? '';
+        $this->validarTokenCsrf();
 
+        $email = strtolower($this->obtenerTextoPost('email'));
+        $password = $this->obtenerTextoPost('password');
 
         $errors = [];
 
@@ -164,48 +203,35 @@ try {
         }
 
         if ($errors !== []) {
-            $_SESSION['login_errors'] = $errors;
-            $_SESSION['old_email'] = $email;
-
-            header('Location: /login');
-            exit;
+            $this->guardarErrorLogin($errors, $email);
         }
 
-        // La contraseña se verifica contra el hash recuperado por el modelo.
         $userModel = new User();
         $user = $userModel->findByEmail($email);
-      
 
+        // Mantiene un mensaje genérico para credenciales incorrectas.
         if (
-            $user === null
-            || !password_verify($password, $user['password'])
+            $user === null ||
+            !password_verify($password, $user['password'])
         ) {
-            $_SESSION['login_errors'] = [
-                'El correo o la contraseña son incorrectos.',
-            ];
-
-            $_SESSION['old_email'] = $email;
-
-            header('Location: /login');
-            exit;
+            $this->guardarErrorLogin(
+                ['El correo o la contraseña son incorrectos.'],
+                $email
+            );
         }
 
         if ((int) $user['estado'] !== 1) {
-            $_SESSION['login_errors'] = [
-                'El usuario se encuentra inactivo.',
-            ];
-
-            header('Location: /login');
-            exit;
+            $this->guardarErrorLogin(
+                ['El usuario se encuentra inactivo.'],
+                $email
+            );
         }
 
-        /**
-         * Regeneramos el identificador para evitar
-         * ataques de fijación de sesión.
-         */
+        // Evita ataques de fijación de sesión.
         session_regenerate_id(true);
 
-        // Guarda únicamente los datos necesarios durante la sesión autenticada.
+        $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+
         $_SESSION['user'] = [
             'id' => (int) $user['id_user'],
             'role_id' => (int) $user['id_rol'],
@@ -216,12 +242,12 @@ try {
 
         $this->redirectByRole((int) $user['id_rol']);
     }
+
     /**
-     * Cierra la sesión del usuario y lo redirige al login.
+     * Cierra la sesión del usuario.
      */
     public function logout(): void
     {
-        // Elimina los datos en memoria y la cookie para cerrar la sesión por completo.
         $_SESSION = [];
 
         if (ini_get('session.use_cookies')) {
@@ -240,22 +266,96 @@ try {
 
         session_destroy();
 
-        header('Location: /login');
-        exit;
+        $this->redirigir('/login');
     }
+
     /**
-     * Redirige al usuario al panel correspondiente según su rol.
+     * Guarda errores de autenticación y redirige al formulario.
+     */
+    private function guardarErrorLogin(
+        array $errors,
+        string $email
+    ): void {
+        $_SESSION['login_errors'] = $errors;
+        $_SESSION['old_email'] = $email;
+
+        $this->redirigir('/login');
+    }
+
+    /**
+     * Genera el token CSRF cuando todavía no existe.
+     */
+    private function generarTokenCsrf(): void
+    {
+        if (
+            !isset($_SESSION['csrf_token']) ||
+            !is_string($_SESSION['csrf_token'])
+        ) {
+            $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+        }
+    }
+
+    /**
+     * Comprueba el token CSRF de las peticiones POST.
+     */
+    private function validarTokenCsrf(): void
+    {
+        $token = $_POST['_token'] ?? '';
+        $tokenSesion = $_SESSION['csrf_token'] ?? null;
+
+        if (
+            !is_string($token) ||
+            !is_string($tokenSesion) ||
+            $token === '' ||
+            !hash_equals($tokenSesion, $token)
+        ) {
+            http_response_code(419);
+            exit('La solicitud ha caducado. Recarga la página.');
+        }
+    }
+
+    /**
+     * Obtiene un campo POST exclusivamente cuando es una cadena.
+     */
+    private function obtenerTextoPost(string $campo): string
+    {
+        $valor = $_POST[$campo] ?? '';
+
+        return is_string($valor) ? trim($valor) : '';
+    }
+
+    /**
+     * Redirige al panel correspondiente según el rol.
      */
     private function redirectByRole(int $roleId): void
     {
-        // Centraliza el destino inicial de cada tipo de usuario.
         $routes = [
             1 => '/administrador',
             2 => '/psicologo',
             3 => '/paciente',
         ];
 
-        header('Location: ' . ($routes[$roleId] ?? '/'));
+        $this->redirigir($routes[$roleId] ?? '/');
+    }
+
+    /**
+     * Construye una URL respetando la ruta base.
+     */
+    private function url(string $path): string
+    {
+        $basePath = defined('APP_BASE_PATH')
+            ? APP_BASE_PATH
+            : '';
+
+        return rtrim($basePath, '/') . '/' . ltrim($path, '/');
+    }
+
+    /**
+     * Ejecuta una redirección interna.
+     */
+    private function redirigir(string $path): void
+    {
+        header('Location: ' . $this->url($path));
         exit;
     }
 }

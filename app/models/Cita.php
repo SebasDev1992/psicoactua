@@ -163,7 +163,45 @@ class Cita extends Model
 
         return $stmt->fetchAll();
     }
+/**
+     * Obtiene los pacientes únicos vinculados a un psicólogo,
+     * con su última fecha de cita, correo y teléfono.
+     */
+    public function getPatientsByPsychologistId(int $psychologistId): array
+    {
+        $sql = "
+            SELECT
+                p.id_pac,
+                u.nom,
+                u.ape,
+                u.email,
+                u.tel,
+                MAX(c.fecha) AS ultima_cita
+            FROM citas AS c
+            INNER JOIN pacientes AS p
+                ON p.id_pac = c.id_pac
+            INNER JOIN users AS u
+                ON u.id_user = p.id_user
+            WHERE c.id_psi = :id_psi
+            GROUP BY
+                p.id_pac,
+                u.nom,
+                u.ape,
+                u.email,
+                u.tel
+            ORDER BY
+                u.ape ASC,
+                u.nom ASC
+        ";
 
+        $stmt = $this->database->prepare($sql);
+
+        $stmt->execute([
+            ':id_psi' => $psychologistId,
+        ]);
+
+        return $stmt->fetchAll(PDO::FETCH_ASSOC);
+    }
     /**
      * Actualiza el estado de una cita pendiente.
      */

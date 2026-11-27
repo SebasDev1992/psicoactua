@@ -281,7 +281,27 @@ class CitaService
             (int) $psicologo['id_psi']
         );
     }
+ /**
+     * Obtiene los pacientes vinculados al psicólogo autenticado.
+     */
+    public function obtenerPacientesPsicologo(int $idUsuario): array
+    {
+        $psychologistModel = new Psychologist();
 
+        $psicologo = $psychologistModel->findByUserId($idUsuario);
+
+        if ($psicologo === null) {
+            throw new RuntimeException(
+                'No se encontró el perfil del psicólogo.'
+            );
+        }
+
+        $citaModel = new Cita();
+
+        return $citaModel->getPatientsByPsychologistId(
+            (int) $psicologo['id_psi']
+        );
+    }
     /**
      * Actualiza el estado de una cita del psicólogo.
      */

@@ -70,8 +70,8 @@ $router->get('/psicologo', [PsychologistController::class, 'index']);
 
 // Muestra el panel principal del administrador.
 $router->get('/administrador', [AdminController::class, 'index']);
-
-
+$router->get('/administrador/usuarios', [AdminController::class, 'users']);
+$router->post('/administrador/usuarios/estado', [AdminController::class, 'updateUserStatus']);
 /**
  * =========================================================
  * PERFIL DEL PACIENTE
@@ -98,6 +98,12 @@ $router->post('/paciente/perfil', [PatientController::class, 'updateProfile']);
 
 // Muestra la agenda del psicólogo autenticado.
 $router->get('/psicologo/agenda', [PsychologistController::class, 'agenda']);
+
+// Muestra los pacientes vinculados al psicólogo autenticado.
+$router->get(
+    '/psicologo/mis-pacientes',
+    [PsychologistController::class, 'misPacientes']
+);
 
 // Permite confirmar o cancelar una cita pendiente.
 $router->post(

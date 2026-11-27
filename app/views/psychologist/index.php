@@ -80,7 +80,7 @@ $user = $_SESSION['user'];
                 </p>
             </a>
 
-            <a href="#" class="rounded-2xl bg-white p-6 shadow-sm">
+            <a href="/psicologo/mis-pacientes" class="rounded-2xl bg-white p-6 shadow-sm">
                 <h3 class="text-lg font-semibold">
                     Mis pacientes
                 </h3>
