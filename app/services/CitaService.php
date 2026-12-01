@@ -508,4 +508,27 @@ class CitaService
                 'fin' => '18:00:00',
             ];
     }
+    public function obtenerPacientesPsicologo(int $idUsuario): array
+    {
+        if ($idUsuario < 1) {
+            throw new InvalidArgumentException(
+                'El usuario seleccionado no es válido.'
+            );
+        }
+
+        $psychologistModel = new Psychologist();
+        $psicologo = $psychologistModel->findByUserId($idUsuario);
+
+        if ($psicologo === null) {
+            throw new RuntimeException(
+                'No se encontró el perfil del psicólogo.'
+            );
+        }
+
+        $citaModel = new Cita();
+
+        return $citaModel->getPatientsByPsychologistId(
+            (int) $psicologo['id_psi']
+        );
+    }
 }

@@ -206,3 +206,7 @@ $router->post(
     '/paciente/citas/cancelar',
     [CitaController::class, 'cancelar']
 );
+$router->get(
+    '/psicologo/mis-pacientes',
+    [PsychologistController::class, 'misPacientes']
+);

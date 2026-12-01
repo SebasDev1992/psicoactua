@@ -71,8 +71,24 @@ class PsychologistController
 
         require_once __DIR__ . '/../views/psychologist/agenda.php';
     }
+    public function misPacientes(): void
+    {
+        AuthMiddleware::handle();
+        RoleMiddleware::handle([2]);
 
+        $userId = (int) $_SESSION['user']['id'];
 
+        $citaService = new CitaService();
+
+        try {
+            $pacientes = $citaService->obtenerPacientesPsicologo($userId);
+        } catch (RuntimeException $e) {
+            http_response_code(404);
+            exit($e->getMessage());
+        }
+
+        require_once __DIR__ . '/../views/psychologist/mis-pacientes.php';
+    }
     /**
      * Actualiza el estado de una cita desde la agenda.
      */

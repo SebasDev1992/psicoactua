@@ -127,10 +127,10 @@ $basePath = defined('APP_BASE_PATH')
 
 
             <!-- Pacientes del psicólogo. -->
-            <a
-                href="#"
-                class="rounded-2xl bg-white p-6 shadow-sm"
-            >
+         <a
+            href="<?= htmlspecialchars($basePath . '/psicologo/mis-pacientes', ENT_QUOTES, 'UTF-8') ?>"
+            class="rounded-2xl bg-white p-6 shadow-sm transition hover:shadow-md"
+        >
 
                 <h3 class="text-lg font-semibold">
                     Mis pacientes
