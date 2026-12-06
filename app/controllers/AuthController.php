@@ -22,35 +22,48 @@ class AuthController
     {
         require_once __DIR__ . '/../views/auth/register.php';
     }
-    /**
-     * Procesa el registro de un nuevo paciente.
-     */
+
     public function register(): void
     {
-        // Normaliza la entrada antes de aplicar las reglas del registro.
-        $name = trim($_POST['name'] ?? '');
-        $lastName = trim($_POST['last_name'] ?? '');
-        $email = strtolower(trim($_POST['email'] ?? ''));
-        $phone = trim($_POST['phone'] ?? '');
-        $password = $_POST['password'] ?? '';
-        $passwordConfirmation = $_POST['password_confirmation'] ?? '';
+        // Normalizar los datos recibidos.
+        $obtenerTexto = static function (string $campo): string {
+            $valor = $_POST[$campo] ?? '';
+            return is_string($valor) ? trim($valor) : '';
+        };
+
+        $name = $obtenerTexto('name');
+        $lastName = $obtenerTexto('last_name');
+        $email = strtolower($obtenerTexto('email'));
+        $phone = $obtenerTexto('phone');
+        $accountType = $obtenerTexto('account_type') ?: 'patient';
+        $specialty = $obtenerTexto('specialty');
+        $license = $obtenerTexto('license');
+
+        $password = is_string($_POST['password'] ?? null)
+            ? $_POST['password'] : '';
+
+        $passwordConfirmation = is_string(
+            $_POST['password_confirmation'] ?? null
+        ) ? $_POST['password_confirmation'] : '';
+
         $privacyPolicy = $_POST['privacy_policy'] ?? null;
 
         $errors = [];
 
-        if ($name === '') {
-            $errors[] = 'Los nombres son obligatorios.';
+        // Validaciones generales.
+        if ($name === '' || strlen($name) > 100) {
+            $errors[] = 'Los nombres son obligatorios y no deben superar 100 caracteres.';
         }
 
-        if ($lastName === '') {
-            $errors[] = 'Los apellidos son obligatorios.';
+        if ($lastName === '' || strlen($lastName) > 100) {
+            $errors[] = 'Los apellidos son obligatorios y no deben superar 100 caracteres.';
         }
 
-        if (!filter_var($email, FILTER_VALIDATE_EMAIL)) {
+        if (!filter_var($email, FILTER_VALIDATE_EMAIL) || strlen($email) > 100) {
             $errors[] = 'El correo electrónico no es válido.';
         }
 
-        if ($phone === '') {
+        if ($phone === '' || strlen($phone) > 100) {
             $errors[] = 'El número de teléfono es obligatorio.';
         }
 
@@ -66,70 +79,142 @@ class AuthController
             $errors[] = 'Debes aceptar la política de privacidad.';
         }
 
-        // El modelo concentra la consulta que evita correos duplicados.
-        $userModel = new User();
-
-        if ($email !== '' && $userModel->emailExists($email)) {
-            $errors[] = 'El correo electrónico ya está registrado.';
+        // Solo se admiten pacientes y psicólogos desde el registro público.
+        if (!in_array($accountType, ['patient', 'psychologist'], true)) {
+            $errors[] = 'El tipo de cuenta seleccionado no es válido.';
         }
 
-        if ($errors !== []) {
-            // Conserva solo datos no sensibles para volver a mostrar el formulario.
-            $_SESSION['register_errors'] = $errors;
+        // Datos profesionales obligatorios para los psicólogos.
+        if ($accountType === 'psychologist') {
+            if ($specialty === '' || strlen($specialty) > 100) {
+                $errors[] = 'La especialidad es obligatoria y no debe superar 100 caracteres.';
+            }
 
+            if ($license === '' || strlen($license) > 100) {
+                $errors[] = 'El número de licencia profesional es obligatorio.';
+            }
+        }
+
+        // Guardar únicamente datos no sensibles para mostrar errores.
+        $guardarDatosAnteriores = static function () use (
+            $name,
+            $lastName,
+            $email,
+            $phone,
+            $accountType,
+            $specialty,
+            $license
+        ): void {
             $_SESSION['register_old'] = [
                 'name' => $name,
                 'last_name' => $lastName,
                 'email' => $email,
                 'phone' => $phone,
+                'account_type' => $accountType,
+                'specialty' => $specialty,
+                'license' => $license,
             ];
+        };
+
+        if ($errors !== []) {
+            $_SESSION['register_errors'] = $errors;
+            $guardarDatosAnteriores();
 
             header('Location: /registro');
             exit;
         }
 
-// Una misma conexión permite crear usuario y paciente como una sola operación.
-$database = new Database();
-$db = $database->connection();
+        $db = null;
 
-try {
-    $db->beginTransaction();
+        try {
+            // Una sola conexión para toda la operación.
+            $database = new Database();
+            $db = $database->connection();
 
-    // Ambos modelos trabajan con la misma conexión PDO.
-    $userModel = new User($db);
-    $patientModel = new Patient($db);
+            $userModel = new User($db);
 
-    // Los nuevos registros se crean como pacientes activos (rol 3).
-    $userId = $userModel->create([
-        'role_id' => 3,
-        'name' => $name,
-        'last_name' => $lastName,
-        'email' => $email,
-        'password' => password_hash($password, PASSWORD_DEFAULT),
-        'phone' => $phone,
-        'status' => 1,
-    ]);
+            if ($userModel->emailExists($email)) {
+                $_SESSION['register_errors'] = [
+                    'El correo electrónico ya está registrado.'
+                ];
 
-    // Crea la ficha del paciente relacionada con el usuario recién creado.
-    $patientModel->create($userId);
+                $guardarDatosAnteriores();
 
-    // Confirma ambas operaciones únicamente cuando todo salió bien.
-    $db->commit();
-    } catch (Throwable $exception) {
-        // Deshace cualquier cambio realizado dentro de la transacción.
-        if ($db->inTransaction()) {
-            $db->rollBack();
+                header('Location: /registro');
+                exit;
+            }
+
+            $esPsicologo = $accountType === 'psychologist';
+
+            $roleId = $esPsicologo ? 2 : 3;
+            $status = $esPsicologo ? 0 : 1;
+
+            $db->beginTransaction();
+
+            // Crear cuenta de usuario.
+            $userId = $userModel->create([
+                'role_id' => $roleId,
+                'name' => $name,
+                'last_name' => $lastName,
+                'email' => $email,
+                'password' => password_hash($password, PASSWORD_DEFAULT),
+                'phone' => $phone,
+                'status' => $status,
+            ]);
+
+            if ($esPsicologo) {
+                // Crear el perfil profesional pendiente de aprobación.
+                $psychologistModel = new Psychologist($db);
+
+                $psychologistModel->createProfile(
+                    $userId,
+                    $specialty,
+                    $license
+                );
+            } else {
+                // Crear la ficha del paciente.
+                $patientModel = new Patient($db);
+                $patientModel->create($userId);
+            }
+
+            $db->commit();
+
+        } catch (Throwable $exception) {
+
+            if ($db instanceof PDO && $db->inTransaction()) {
+                $db->rollBack();
+            }
+
+            error_log('Error en registro PSICOACTUA: ' . $exception->getMessage());
+
+            $_SESSION['register_errors'] = [
+                'No fue posible completar el registro. Inténtalo nuevamente.'
+            ];
+
+            $guardarDatosAnteriores();
+
+            header('Location: /registro');
+            exit;
         }
 
-        $_SESSION['register_errors'] = [
-            'No fue posible completar el registro. Inténtalo nuevamente.'
-        ];
+        unset(
+            $_SESSION['register_errors'],
+            $_SESSION['register_old']
+        );
 
-        header('Location: /registro');
-        exit;
-    }
+        if ($esPsicologo) {
+            // No iniciar sesión hasta que el profesional sea aprobado.
+            $_SESSION['register_success'] =
+                'Tu solicitud fue registrada correctamente. '
+                . 'Tu cuenta está pendiente de validación profesional.';
 
-        // Esta estructura identifica al usuario en las rutas protegidas.
+            header('Location: /registro');
+            exit;
+        }
+
+        // Los pacientes quedan activos y pueden ingresar inmediatamente.
+        session_regenerate_id(true);
+
         $_SESSION['user'] = [
             'id' => $userId,
             'role_id' => 3,
@@ -140,7 +225,6 @@ try {
 
         $this->redirectByRole(3);
     }
-
     /**
      * Procesa el inicio de sesión.
      */

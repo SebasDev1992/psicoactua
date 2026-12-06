@@ -5,14 +5,15 @@
  */
 ?>
 <?php
+    $errors = $_SESSION['register_errors'] ?? [];
+    $old = $_SESSION['register_old'] ?? [];
+    $success = $_SESSION['register_success'] ?? '';
 
-/**
- * Recupera errores y datos temporales del formulario.
- */
-$errors = $_SESSION['register_errors'] ?? [];
-$old = $_SESSION['register_old'] ?? [];
-
-unset($_SESSION['register_errors'], $_SESSION['register_old']);
+    unset(
+        $_SESSION['register_errors'],
+        $_SESSION['register_old'],
+        $_SESSION['register_success']
+    );
 ?>
 
 <!DOCTYPE html>
@@ -85,6 +86,11 @@ unset($_SESSION['register_errors'], $_SESSION['register_old']);
                     class="grid gap-5 md:grid-cols-2"
                 >
                     <!-- Conserva el contexto del error sin volver a mostrar la contraseña. -->
+                     <?php if ($success !== ''): ?>
+                        <div class="rounded-xl border border-green-200 bg-green-50 px-4 py-3 text-sm text-green-800 md:col-span-2">
+                            <?= htmlspecialchars($success, ENT_QUOTES, 'UTF-8') ?>
+                        </div>
+                    <?php endif; ?>
                     <?php if ($errors !== []): ?>
                         <div
                             role="alert"
@@ -192,6 +198,69 @@ unset($_SESSION['register_errors'], $_SESSION['register_old']);
                                    focus:ring-4 focus:ring-cyan-100"
                         >
                     </div>
+                    <div class="md:col-span-2">
+                        <label for="account_type"
+                            class="mb-2 block text-sm font-medium text-slate-700">
+                            Tipo de cuenta
+                        </label>
+
+                        <select
+                            id="account_type"
+                            name="account_type"
+                            required
+                            class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3"
+                        >
+                            <option value="patient"
+                                <?= ($old['account_type'] ?? 'patient') === 'patient' ? 'selected' : '' ?>>
+                                Paciente
+                            </option>
+
+                            <option value="psychologist"
+                                <?= ($old['account_type'] ?? '') === 'psychologist' ? 'selected' : '' ?>>
+                                Psicólogo
+                            </option>
+                        </select>
+                    </div>
+
+                    <div id="professional_fields"
+                        class="hidden md:col-span-2 grid gap-5 md:grid-cols-2">
+
+                        <div>
+                            <label for="specialty"
+                                class="mb-2 block text-sm font-medium text-slate-700">
+                                Especialidad profesional
+                            </label>
+
+                            <input
+                                type="text"
+                                id="specialty"
+                                name="specialty"
+                                maxlength="100"
+                                value="<?= htmlspecialchars($old['specialty'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
+                                class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3"
+                            >
+                        </div>
+
+                        <div>
+                            <label for="license"
+                                class="mb-2 block text-sm font-medium text-slate-700">
+                                Número de tarjeta profesional
+                            </label>
+
+                            <input
+                                type="text"
+                                id="license"
+                                name="license"
+                                maxlength="100"
+                                value="<?= htmlspecialchars($old['license'] ?? '', ENT_QUOTES, 'UTF-8') ?>"
+                                class="w-full rounded-xl border border-slate-300 bg-white px-4 py-3"
+                            >
+                        </div>
+
+                        <p class="text-sm text-amber-700 md:col-span-2">
+                            Tu cuenta quedará pendiente de validación antes de permitirte ingresar al sistema.
+                        </p>
+                    </div>
 
                     <div>
                         <label
@@ -281,6 +350,24 @@ unset($_SESSION['register_errors'], $_SESSION['register_old']);
         </section>
 
     </main>
+    <script>
+    document.addEventListener('DOMContentLoaded', function () {
+        const accountType = document.getElementById('account_type');
+        const professionalFields = document.getElementById('professional_fields');
+        const specialty = document.getElementById('specialty');
+        const license = document.getElementById('license');
 
+        function updateAccountFields() {
+            const isPsychologist = accountType.value === 'psychologist';
+
+            professionalFields.classList.toggle('hidden', !isPsychologist);
+            specialty.required = isPsychologist;
+            license.required = isPsychologist;
+        }
+
+        accountType.addEventListener('change', updateAccountFields);
+        updateAccountFields();
+    });
+    </script>
 </body>
 </html>

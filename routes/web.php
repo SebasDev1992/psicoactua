@@ -71,7 +71,10 @@ $router->get('/psicologo', [PsychologistController::class, 'index']);
 
 // Muestra el panel principal del administrador.
 $router->get('/administrador', [AdminController::class, 'index']);
-
+$router->post(
+    '/administrador/psicologos/aprobar',
+    [AdminController::class, 'approvePsychologist']
+);
 
 /**
  * =========================================================
