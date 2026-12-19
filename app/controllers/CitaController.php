@@ -208,18 +208,125 @@ class CitaController
         AuthMiddleware::handle();
         RoleMiddleware::handle([3]);
 
+        // Genera el token CSRF para los formularios de cancelación.
+        if (empty($_SESSION['csrf_token'])) {
+            $_SESSION['csrf_token'] = bin2hex(random_bytes(32));
+        }
+
+        $csrfToken = $_SESSION['csrf_token'];
+
+        // Fecha actual según la zona horaria de Colombia.
+        $zonaHoraria = new DateTimeZone('America/Bogota');
+
+        $hoy = (new DateTimeImmutable(
+            'today',
+            $zonaHoraria
+        ))->format('Y-m-d');
+
+        // Recupera los mensajes de la operación anterior.
+        $success = $_SESSION['cita_success'] ?? '';
+        $citaErrors = $_SESSION['cita_errors'] ?? [];
+
+        unset(
+            $_SESSION['cita_success'],
+            $_SESSION['cita_errors']
+        );
+
+        if (!is_array($citaErrors)) {
+            $citaErrors = [];
+        }
+
         try {
             $service = new CitaService();
 
             $citas = $service->obtenerCitasPaciente(
                 (int) $_SESSION['user']['id']
             );
-        } catch (Exception $exception) {
-            // Evita exponer detalles internos al usuario.
+
+        } catch (Throwable $exception) {
+
+            error_log(
+                'Error al consultar las citas del paciente: '
+                . $exception->getMessage()
+            );
+
             $citas = [];
+
+            $citaErrors[] =
+                'No fue posible cargar tus citas. Inténtalo nuevamente.';
         }
 
         require_once __DIR__ . '/../views/patient/citas.php';
+    }
+    /**
+     * Permite al paciente cancelar una cita propia.
+     */
+    public function cancelar(): void
+    {
+        AuthMiddleware::handle();
+        RoleMiddleware::handle([3]);
+
+        // Validar protección CSRF.
+        $token = $_POST['_token'] ?? null;
+        $sessionToken = $_SESSION['csrf_token'] ?? null;
+
+        if (
+            !is_string($token) ||
+            !is_string($sessionToken) ||
+            $sessionToken === '' ||
+            !hash_equals($sessionToken, $token)
+        ) {
+            $this->redirectWithError(
+                '/paciente/citas',
+                'La solicitud ha caducado. Recarga la página e inténtalo nuevamente.'
+            );
+        }
+
+        // Validar identificador de la cita.
+        $idCita = filter_var(
+            $_POST['id_cita'] ?? null,
+            FILTER_VALIDATE_INT
+        );
+
+        if ($idCita === false || $idCita === null || $idCita < 1) {
+            $this->redirectWithError(
+                '/paciente/citas',
+                'La cita seleccionada no es válida.'
+            );
+        }
+
+        try {
+            $service = new CitaService();
+
+            $service->cancelarCitaPaciente(
+                (int) $_SESSION['user']['id'],
+                (int) $idCita
+            );
+
+            $_SESSION['cita_success'] =
+                'La cita fue cancelada correctamente.';
+
+        } catch (InvalidArgumentException | RuntimeException $exception) {
+
+            $this->redirectWithError(
+                '/paciente/citas',
+                $exception->getMessage()
+            );
+
+        } catch (PDOException $exception) {
+
+            error_log(
+                'Error al cancelar la cita: ' . $exception->getMessage()
+            );
+
+            $this->redirectWithError(
+                '/paciente/citas',
+                'No fue posible cancelar la cita. Inténtalo nuevamente.'
+            );
+        }
+
+        header('Location: /paciente/citas');
+        exit;
     }
 
     /**

@@ -357,6 +357,46 @@ class CitaService
     }
 
     /**
+     * Permite al paciente cancelar una cita propia.
+     */
+    public function cancelarCitaPaciente(
+        int $idUsuario,
+        int $idCita
+    ): void {
+
+        if ($idUsuario < 1 || $idCita < 1) {
+            throw new InvalidArgumentException(
+                'Los datos de la cita no son válidos.'
+            );
+        }
+
+        // Obtiene el perfil del paciente autenticado.
+        $patientModel = new Patient();
+
+        $patient = $patientModel->findByUserId($idUsuario);
+
+        if ($patient === null) {
+            throw new RuntimeException(
+                'No se encontró el perfil del paciente.'
+            );
+        }
+
+        // Cancela únicamente una cita perteneciente a ese paciente.
+        $citaModel = new Cita();
+
+        $cancelada = $citaModel->cancelByPatient(
+            $idCita,
+            (int) $patient['id_pac']
+        );
+
+        if (!$cancelada) {
+            throw new RuntimeException(
+                'La cita no existe, no pertenece a tu cuenta o ya fue gestionada.'
+            );
+        }
+    }
+
+    /**
      * Actualiza el estado de una cita gestionada por el psicólogo.
      */
     public function actualizarEstadoCita(
