@@ -180,7 +180,7 @@ class CitaController
             $_SESSION['cita_success'] =
                 'Solicitud enviada correctamente. Tu cita está pendiente de confirmación por el psicólogo.';
 
-            header('Location: ' . $urlCalendario);
+            header('Location: /paciente/citas');
             exit;
         } catch (InvalidArgumentException | RuntimeException $exception) {
             $this->redirectWithError(
