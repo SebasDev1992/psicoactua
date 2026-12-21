@@ -72,6 +72,8 @@ $urlAgenda = $basePath . '/psicologo/agenda/estado';
 
 $urlHistorias = $basePath . '/psicologo/historias/paciente';
 
+$tituloModulo = 'Mi agenda';
+
 // Funciones auxiliares para mostrar datos de forma segura.
 $escapar = static function ($valor): string {
     return htmlspecialchars(
@@ -135,37 +137,9 @@ $formatearHora = static function (string $hora) use (
 <body class="min-h-screen bg-slate-100">
 
     <!-- Encabezado principal. -->
-    <header class="bg-slate-900 text-white">
-
-        <div
-            class="mx-auto flex max-w-7xl items-center
-                   justify-between px-6 py-5"
-        >
-
-            <div>
-
-                <p class="text-sm uppercase tracking-[0.3em] text-cyan-300">
-                    Psicoagenda
-                </p>
-
-                <h1 class="mt-1 text-xl font-bold">
-                    Mi agenda
-                </h1>
-
-            </div>
-
-            <a
-                href="<?= $escapar($basePath . '/psicologo') ?>"
-                class="rounded-lg border border-slate-600
-                       px-4 py-2 text-sm font-semibold
-                       transition hover:bg-slate-800"
-            >
-                Volver
-            </a>
-
-        </div>
-
-    </header>
+    <?php
+    require_once __DIR__ . '/../partials/app-header.php';
+    ?>
 
 
     <main class="mx-auto max-w-6xl px-6 py-10">
