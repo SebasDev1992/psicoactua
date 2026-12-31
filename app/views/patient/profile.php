@@ -20,6 +20,8 @@ $esGeneroOtro = (
     $generoActual !== '' &&
     !in_array($generoActual, $generosPermitidos, true)
 );
+
+$tituloModulo = 'Mi perfil';
 ?>
 
 <!DOCTYPE html>
@@ -43,31 +45,9 @@ $esGeneroOtro = (
 
 <body class="min-h-screen bg-slate-100">
 
-    <header class="bg-slate-900 text-white">
-        <div
-            class="mx-auto flex max-w-7xl items-center
-                   justify-between px-6 py-5"
-        >
-            <div>
-                <p class="text-sm uppercase tracking-[0.3em] text-cyan-300">
-                    Psicoagenda
-                </p>
-
-                <h1 class="mt-1 text-xl font-bold">
-                    Mi perfil
-                </h1>
-            </div>
-
-            <a
-                href="/paciente"
-                class="rounded-lg border border-slate-600
-                       px-4 py-2 text-sm font-semibold
-                       transition hover:bg-slate-800"
-            >
-                Volver
-            </a>
-        </div>
-    </header>
+    <?php
+    require_once __DIR__ . '/../partials/app-header.php';
+    ?>
 
     <main class="mx-auto max-w-4xl px-6 py-10">
 

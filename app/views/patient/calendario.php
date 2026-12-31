@@ -6,13 +6,22 @@
  * Recibe $psicologo desde CitaController y permite consultar
  * fechas y horarios mediante el servicio de disponibilidad.
  */
+if (!isset($psicologo) || !is_array($psicologo)) {
+    $psicologo = [];
+}
 
+$idPsicologo = (int) ($psicologo['id_psi'] ?? 0);
 $nombrePsicologo = trim(
     ($psicologo['nom'] ?? '') . ' ' .
     ($psicologo['ape'] ?? '')
 );
 
 $especialidad = $psicologo['especialidad'] ?? 'Especialidad no especificada';
+
+$tituloModulo = 'Calendario de citas';
+
+$headerActionUrl = '/paciente/agendar';
+$headerActionText = 'Cambiar psicólogo';
 
 ?>
 
@@ -42,56 +51,13 @@ $especialidad = $psicologo['especialidad'] ?? 'Especialidad no especificada';
 
 <body
     class="min-h-screen bg-slate-50 text-slate-800"
-    data-psychologist-id="<?= (int) $psicologo['id_psi'] ?>"
+    data-psychologist-id="<?= $idPsicologo ?>"
 >
 
     <!-- Navegación de la pantalla. -->
-    <header class="sticky top-0 z-20 border-b border-white/10 bg-slate-950/95 text-white backdrop-blur">
-        <div class="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-4 sm:px-6 lg:px-8">
-
-            <a
-                href="/paciente"
-                class="flex items-center gap-3"
-                aria-label="Volver al panel del paciente"
-            >
-                <span class="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-400 to-blue-600 shadow-lg">
-                    <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        class="h-6 w-6"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="1.8"
-                        aria-hidden="true"
-                    >
-                        <path stroke-linecap="round" stroke-linejoin="round"
-                              d="M12 3a7 7 0 0 0-4 12.75V19h8v-3.25A7 7 0 0 0 12 3Z"/>
-                        <path stroke-linecap="round" stroke-linejoin="round"
-                              d="M9 22h6M9 7.5a3 3 0 0 1 3-2.5"/>
-                    </svg>
-                </span>
-
-                <span>
-                    <span class="block text-lg font-bold tracking-tight">
-                        PsicoActúa
-                    </span>
-
-                    <span class="block text-xs text-slate-400">
-                        Agendamiento de citas
-                    </span>
-                </span>
-            </a>
-
-            <a
-                href="/paciente/agendar"
-                class="rounded-xl border border-slate-700 px-4 py-2.5 text-sm font-medium text-slate-200 transition hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-cyan-400"
-            >
-                Cambiar psicólogo
-            </a>
-
-        </div>
-    </header>
-
+    <?php
+    require_once __DIR__ . '/../partials/app-header.php';
+    ?>
     <main class="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
 
         <!-- Introducción y pasos del proceso. -->

@@ -203,6 +203,11 @@ $router->get(
     '/paciente/citas',
     [CitaController::class, 'misCitas']
 );
+// Muestra el historial de citas del paciente autenticado.
+$router->get(
+    '/paciente/historial',
+    [CitaController::class, 'historial']
+);
 
 // Permite al paciente cancelar una cita programada o pendiente.
 $router->post(

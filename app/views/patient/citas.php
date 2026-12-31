@@ -63,6 +63,7 @@ foreach ($citas ?? [] as $cita) {
         $confirmadas[] = $cita;
     }
 }
+$tituloModulo = 'Mis citas';
 
 ?>
 
@@ -88,32 +89,9 @@ foreach ($citas ?? [] as $cita) {
     <div class="min-h-screen flex flex-col">
 
         <!-- Encabezado del portal del paciente. -->
-        <header class="bg-slate-900 shadow-md">
-
-            <div class="mx-auto flex max-w-7xl items-center justify-between px-4 py-4">
-
-                <div class="flex items-center gap-3">
-
-                    <span class="text-xl font-bold tracking-wide text-white">
-                        PsicoActúa
-                    </span>
-
-                    <span class="rounded-full bg-indigo-900/60 px-2.5 py-1 text-xs text-indigo-200">
-                        Portal del paciente
-                    </span>
-
-                </div>
-
-                <a
-                    href="/paciente"
-                    class="flex items-center gap-1 text-sm font-medium text-white transition hover:text-indigo-200"
-                >
-                    ← Volver al panel
-                </a>
-
-            </div>
-
-        </header>
+        <?php
+            require_once __DIR__ . '/../partials/app-header.php';
+        ?>
 
         <!-- Contenido principal. -->
         <main class="mx-auto w-full max-w-5xl flex-grow px-4 py-8">

@@ -3,6 +3,9 @@
 $user = $_SESSION['user'];
 $success = $_SESSION['success'] ?? null;
 unset($_SESSION['success']);
+$tituloModulo = 'Panel del paciente';
+$headerShowLogout = true;
+$headerShowBreadcrumb = false;
 ?>
 
 <!DOCTYPE html>
@@ -23,34 +26,9 @@ unset($_SESSION['success']);
 
 <body class="min-h-screen bg-slate-100">
 
-    <header class="bg-slate-900 text-white">
-        <div
-            class="mx-auto flex max-w-7xl items-center
-                    justify-between px-6 py-5"
-        >
-            <div>
-                <p class="text-sm uppercase tracking-[0.3em] text-cyan-300">
-                    Psicoagenda
-                </p>
-
-                <h1 class="mt-1 text-xl font-bold">
-                    Panel del paciente
-                </h1>
-            </div>
-
-            <!-- Envía el cierre de sesión mediante la ruta POST para finalizar la sesión actual. -->
-            <form action="/logout" method="POST">
-                <button
-                    type="submit"
-                    class="rounded-lg border border-slate-600
-                            px-4 py-2 text-sm font-semibold
-                            transition hover:bg-slate-800"
-                >
-                    Cerrar sesión
-                </button>
-            </form>
-        </div>
-    </header>
+    <?php
+    require_once __DIR__ . '/../partials/app-header.php';
+    ?>
 
     <main class="mx-auto max-w-7xl px-6 py-10">
 
@@ -107,7 +85,7 @@ unset($_SESSION['success']);
 
             <!-- Historial de citas -->
             <a
-                href="#"
+                href="/paciente/historial"
                 class="rounded-2xl bg-white p-6 shadow-sm
                         transition hover:-translate-y-1 hover:shadow-md"
             >

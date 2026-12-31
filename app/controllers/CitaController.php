@@ -259,6 +259,51 @@ class CitaController
         require_once __DIR__ . '/../views/patient/citas.php';
     }
     /**
+     * Muestra el historial de citas del paciente autenticado.
+     */
+    public function historial(): void
+    {
+        AuthMiddleware::handle();
+        RoleMiddleware::handle([3]);
+
+        $citasHistorial = [];
+        $historialErrors = [];
+
+        try {
+            $service = new CitaService();
+
+            // Recupera únicamente las citas del paciente autenticado.
+            $citas = $service->obtenerCitasPaciente(
+                (int) $_SESSION['user']['id']
+            );
+
+            // Conserva solamente las citas atendidas y canceladas.
+            $citasHistorial = array_values(array_filter(
+                $citas,
+                static function ($cita): bool {
+                    return is_array($cita)
+                        && in_array(
+                            $cita['estado'] ?? '',
+                            ['atendida', 'cancelada'],
+                            true
+                        );
+                }
+            ));
+
+        } catch (Throwable $exception) {
+
+            error_log(
+                'Error al consultar el historial de citas: '
+                . $exception->getMessage()
+            );
+
+            $historialErrors[] =
+                'No fue posible cargar tu historial de citas. Inténtalo nuevamente.';
+        }
+
+        require_once __DIR__ . '/../views/patient/historial.php';
+    }
+    /**
      * Permite al paciente cancelar una cita propia.
      */
     public function cancelar(): void

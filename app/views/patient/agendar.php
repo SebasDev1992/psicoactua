@@ -7,7 +7,10 @@
  * activos recuperados desde la base de datos.
  */
 
-$psicologos = is_array($psicologos ?? null) ? $psicologos : [];
+if (!isset($psicologos) || !is_array($psicologos)) {
+    $psicologos = [];
+}
+$tituloModulo = 'Agendar cita';
 
 ?>
 
@@ -40,66 +43,10 @@ $psicologos = is_array($psicologos ?? null) ? $psicologos : [];
 
 <body class="min-h-screen bg-slate-50 text-slate-800">
 
-    <!-- Navegación principal de la sección de agendamiento. -->
-    <header class="sticky top-0 z-20 border-b border-white/10 bg-slate-950/95 text-white backdrop-blur">
-        <div class="mx-auto flex max-w-7xl items-center justify-between gap-4 px-4 py-4 sm:px-6 lg:px-8">
-
-            <a
-                href="/paciente"
-                class="flex items-center gap-3"
-                aria-label="Volver al panel de PsicoActúa"
-            >
-                <span class="flex h-11 w-11 items-center justify-center rounded-2xl bg-gradient-to-br from-cyan-400 to-blue-600 shadow-lg shadow-cyan-950/30">
-                    <svg
-                        xmlns="http://www.w3.org/2000/svg"
-                        class="h-6 w-6"
-                        viewBox="0 0 24 24"
-                        fill="none"
-                        stroke="currentColor"
-                        stroke-width="1.8"
-                        aria-hidden="true"
-                    >
-                        <path stroke-linecap="round" stroke-linejoin="round"
-                              d="M12 3a7 7 0 0 0-4 12.75V19h8v-3.25A7 7 0 0 0 12 3Z"/>
-                        <path stroke-linecap="round" stroke-linejoin="round"
-                              d="M9 22h6M9 7.5a3 3 0 0 1 3-2.5"/>
-                    </svg>
-                </span>
-
-                <span>
-                    <span class="block text-lg font-bold tracking-tight">
-                        PsicoActúa
-                    </span>
-
-                    <span class="block text-xs text-slate-400">
-                        Portal del paciente
-                    </span>
-                </span>
-            </a>
-
-            <a
-                href="/paciente"
-                class="inline-flex items-center gap-2 rounded-xl border border-slate-700 px-4 py-2.5 text-sm font-medium text-slate-200 transition hover:border-slate-500 hover:bg-slate-800 focus:outline-none focus:ring-2 focus:ring-cyan-400"
-            >
-                <svg
-                    xmlns="http://www.w3.org/2000/svg"
-                    class="h-4 w-4"
-                    viewBox="0 0 24 24"
-                    fill="none"
-                    stroke="currentColor"
-                    stroke-width="2"
-                    aria-hidden="true"
-                >
-                    <path stroke-linecap="round" stroke-linejoin="round"
-                          d="m15 18-6-6 6-6M9 12h12"/>
-                </svg>
-
-                <span class="hidden sm:inline">Volver al panel</span>
-                <span class="sm:hidden">Volver</span>
-            </a>
-
-        </div>
-    </header>
+    <!-- Navegación principal de la sección de agendamiento. utilizando el header llamado desde otro archivo-->
+    <?php
+    require_once __DIR__ . '/../partials/app-header.php';
+    ?>
 
     <main class="mx-auto max-w-7xl px-4 py-8 sm:px-6 sm:py-10 lg:px-8">
 
